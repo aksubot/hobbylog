@@ -328,6 +328,48 @@ h2 { margin: 0; font-family: Manrope, sans-serif; font-size: 17px; font-weight: 
 .variety-fill { height: 100%; display: block; border-radius: inherit; background: #a9bd9e; }
 .variety-days { color: #898d83; font-size: 8px; text-align: right; }
 .variety-note { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid #f0f0ea; color: #92958b; font-size: 8px; line-height: 1.55; }
+.nutrition-goal-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nutrition-goal-layout { grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr); }
+.goal-options { display: grid; gap: 9px; margin-top: 4px; }
+.goal-toggle { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 74px; padding: 12px 14px; border: 1px solid #e7e9df; border-radius: 8px; background: #fcfcf8; color: #555b51; text-align: left; cursor: pointer; }
+.goal-toggle:hover { border-color: #bacbb2; }
+.goal-toggle.is-active { border-color: #9bb79b; background: #eff5ec; }
+.goal-toggle .goal-icon { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; border-radius: 50%; background: #edf1e5; color: #7a8a65; font-size: 17px; }
+.goal-toggle.is-active .goal-icon { background: #91ad8f; color: white; }
+.goal-toggle span:last-child { display: grid; gap: 4px; }
+.goal-toggle strong { font-size: 12px; }
+.goal-toggle small { color: #8b9085; font-size: 9px; line-height: 1.4; }
+.goal-week { display: grid; gap: 6px; }
+.goal-week-row { display: grid; grid-template-columns: 46px 1fr 1fr; align-items: center; gap: 7px; min-height: 32px; border-bottom: 1px solid #f0f0ea; color: #666c62; font-size: 9px; }
+.goal-pill { padding: 5px 6px; border-radius: 5px; background: #f2f2ec; color: #9a9d94; text-align: center; }
+.goal-pill.is-done { background: #edf4ea; color: #6f876a; }
+.hair-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr); align-items: start; gap: 19px; }
+.hair-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.hair-next-wash { font-size: 18px; }
+.hair-sparkle { background: #eef0df; color: #82915f; }
+.hair-day-options { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 5px; }
+.hair-day-button { min-height: 42px; border: 1px solid #e7e9df; border-radius: 7px; background: #fcfcf8; color: #777d72; font-size: 9px; cursor: pointer; }
+.hair-day-button.is-active { border-color: #9bb79b; background: #edf4ea; color: #657a61; font-weight: 700; }
+.hair-help { margin: 8px 0 15px; color: #92958b; font-size: 9px; }
+.hair-wash-check { display: grid; gap: 7px; padding-top: 12px; border-top: 1px solid #eeeee7; }
+.hair-wash-check > label { color: #454a43; font-size: 10px; font-weight: 600; }
+.hair-wash-controls { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(150px, .8fr); gap: 8px; }
+.hair-wash-controls .save-button { height: 38px; margin: 0; }
+.hair-wash-controls .save-button span:first-child { white-space: nowrap; }
+.hair-week { display: grid; gap: 6px; }
+.hair-week-row { display: flex; justify-content: space-between; align-items: center; min-height: 38px; padding: 7px 9px; border: 1px solid #efefe8; border-radius: 7px; color: #9a9d94; font-size: 9px; }
+.hair-week-row.is-scheduled { border-color: #e5e9dd; background: #fafbf7; color: #666c62; }
+.hair-week-row.is-washed { border-color: #b7cbb1; background: #edf4ea; color: #667d63; font-weight: 700; }
+.overview-intro { margin-bottom: 16px; }
+.overview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.overview-card { position: relative; display: flex; align-items: flex-start; gap: 12px; min-height: 132px; padding: 17px; border: 1px solid #e9ebe1; border-radius: 9px; background: #fcfcf7; box-shadow: var(--shadow); color: inherit; text-decoration: none; transition: transform .16s ease, border-color .16s ease; }
+.overview-card:hover { transform: translateY(-2px); border-color: #cbd4c3; }
+.overview-icon { display: grid; width: 35px; height: 35px; flex: 0 0 35px; place-items: center; border-radius: 9px; background: #edf3eb; color: #70836d; font-size: 16px; }
+.overview-card-copy { display: grid; gap: 5px; padding-right: 17px; }
+.overview-card-copy strong { color: #434a41; font-family: Manrope, sans-serif; font-size: 14px; }
+.overview-card-copy small { color: #91958b; font-size: 9px; }
+.overview-value { color: #6f806a; font-size: 11px; font-weight: 600; }
+.overview-arrow { position: absolute; right: 14px; bottom: 13px; color: #a0aa98; font-size: 13px; }
 
 @media (max-width: 780px) {
   .page-shell { width: min(100% - 36px, 600px); }
@@ -351,9 +393,22 @@ h2 { margin: 0; font-family: Manrope, sans-serif; font-size: 17px; font-weight: 
   .nutrition-layout { grid-template-columns: 1fr; }
   .nutrition-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .nutrition-stats .stat-note { position: static; display: block; margin-top: 2px; font-size: 7px; }
+  .hair-layout { grid-template-columns: 1fr; }
+  .hair-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview-card { min-height: 124px; padding: 13px; }
 }
 
 @media (max-width: 520px) {
+  .nutrition-goal-stats { grid-template-columns: 1fr; }
+  .goal-week-row { grid-template-columns: 38px 1fr 1fr; }
+  .hair-stats { grid-template-columns: 1fr; }
+  .hair-layout { gap: 14px; }
+  .hair-day-options { gap: 4px; }
+  .hair-day-button { min-height: 38px; font-size: 8px; }
+  .hair-wash-controls { grid-template-columns: 1fr; }
+  .overview-grid { grid-template-columns: 1fr; gap: 8px; }
+  .overview-card { min-height: 96px; }
   .page-shell { width: calc(100% - 28px); }
   .topbar { height: 67px; }
   .brand { gap: 7px; font-size: 17px; }

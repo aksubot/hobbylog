@@ -337,6 +337,7 @@ document.querySelector("#settings-form").addEventListener("submit", async (event
     HobbylogStore.saveBusinessLogs(result.business);
     HobbylogStore.saveSleepLogs(result.sleep);
     HobbylogStore.saveNutritionData(result.nutrition);
+    HobbylogStore.saveHairData(result.hair);
     settings = nextSettings;
     logs = result.sleep;
     setSyncStatus("Connected and synced with your GitHub Gist.");

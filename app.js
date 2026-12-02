@@ -1,4 +1,4 @@
-const PLAN_START = new Date(2026, 10, 30);
+const PLAN_START = new Date(2026, 10, 23);
 const startupWarnings = [];
 const WORKOUTS = {
   strength: { label: "Strength", emoji: "🏋️" },
@@ -430,6 +430,7 @@ document.querySelector("#settings-form").addEventListener("submit", async (event
     HobbylogStore.saveBusinessLogs(result.business);
     HobbylogStore.saveSleepLogs(result.sleep);
     HobbylogStore.saveNutritionData(result.nutrition);
+    HobbylogStore.saveHairData(result.hair);
     if (!saveLocalWorkouts()) throw new Error("Gist connected, but local storage could not be updated.");
     setSyncStatus("Connected and synced with your GitHub Gist.");
     setFeedback("Connected and synced with your GitHub Gist.");

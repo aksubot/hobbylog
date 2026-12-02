@@ -4,6 +4,7 @@
   const BUSINESS_KEY = "hobbylog.business.v1";
   const SLEEP_KEY = "hobbylog.sleep.v1";
   const NUTRITION_KEY = "hobbylog.nutrition.v1";
+  const HAIR_KEY = "hobbylog.hair.v1";
   const SETTINGS_KEY = "hobbylog.github.v1";
   const GIST_FILENAME = "hobbylog-workouts.json";
   const GITHUB_API = "https://api.github.com";
@@ -88,6 +89,23 @@
     );
   }
 
+  function normalizeHairData(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      throw new Error("Saved hair data has an unexpected format.");
+    }
+    const washes = value.washes && typeof value.washes === "object" && !Array.isArray(value.washes)
+      ? Object.fromEntries(Object.entries(value.washes).filter(([date, entry]) =>
+          /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+          entry && typeof entry === "object" && !Array.isArray(entry) &&
+          entry.washed === true
+        ).map(([date]) => [date, { washed: true }]))
+      : {};
+    const schedule = value.schedule && Array.isArray(value.schedule)
+      ? value.schedule.filter((day) => Number.isInteger(day) && day >= 0 && day <= 6).slice(0, 7)
+      : [3, 6];
+    return { washes, schedule: [...new Set(schedule)] };
+  }
+
   function isNutritionMeal(meal) {
     return meal && typeof meal === "object" &&
       typeof meal.id === "string" &&
@@ -158,7 +176,19 @@
           /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isInteger(amount) && amount >= 0
         ))
       : {};
-    return { meals, water };
+    const goals = value.goals && typeof value.goals === "object" && !Array.isArray(value.goals)
+      ? Object.fromEntries(Object.entries(value.goals).filter(([date, entry]) =>
+          /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+          entry && typeof entry === "object" && !Array.isArray(entry)
+        ).map(([date, entry]) => [
+          date,
+          {
+            ...(entry.junkFood === true ? { junkFood: true } : {}),
+            ...(entry.sugar === true ? { sugar: true } : {}),
+          },
+        ]))
+      : {};
+    return { meals, water, goals };
   }
 
   function loadWorkouts() {
@@ -183,7 +213,12 @@
 
   function loadNutritionData() {
     const data = readJson(NUTRITION_KEY, "Saved nutrition data");
-    return data ? normalizeNutritionData(data) : { meals: [], water: {} };
+    return data ? normalizeNutritionData(data) : { meals: [], water: {}, goals: {} };
+  }
+
+  function loadHairData() {
+    const data = readJson(HAIR_KEY, "Saved hair data");
+    return data ? normalizeHairData(data) : { washes: {}, schedule: [3, 6] };
   }
 
   function loadSettings() {
@@ -214,6 +249,10 @@
 
   function saveNutritionData(data) {
     localStorage.setItem(NUTRITION_KEY, JSON.stringify(normalizeNutritionData(data)));
+  }
+
+  function saveHairData(data) {
+    localStorage.setItem(HAIR_KEY, JSON.stringify(normalizeHairData(data)));
   }
 
   function saveSettings(settings) {
@@ -266,17 +305,19 @@
       business: normalizeBusinessLogs(parsed.business || []),
       sleep: normalizeSleepLogs(parsed.sleep || {}),
       nutrition: normalizeNutritionData(parsed.nutrition || { meals: [], water: {} }),
+      hair: normalizeHairData(parsed.hair || { washes: {}, schedule: [3, 6] }),
     };
   }
 
   function currentData() {
     return {
-      version: 5,
+      version: 6,
       workouts: loadWorkouts(),
       music: loadMusicSessions(),
       business: loadBusinessLogs(),
       sleep: loadSleepLogs(),
       nutrition: loadNutritionData(),
+      hair: loadHairData(),
     };
   }
 
@@ -300,7 +341,7 @@
       }),
     });
     const gist = await readGitHubResponse(response, "Could not create a secret Gist");
-    return { gistId: gist.id, workouts: data.workouts, music: data.music, business: data.business, sleep: data.sleep, nutrition: data.nutrition };
+    return { gistId: gist.id, workouts: data.workouts, music: data.music, business: data.business, sleep: data.sleep, nutrition: data.nutrition, hair: data.hair };
   }
 
   async function syncToGist(token, gistId) {
@@ -326,6 +367,8 @@
     saveBusinessLogs,
     saveSleepLogs,
     saveNutritionData,
+    loadHairData,
+    saveHairData,
     saveSettings,
     removeSettings,
     connectToGist,
