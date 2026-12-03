@@ -385,15 +385,34 @@ h2 { margin: 0; font-family: Manrope, sans-serif; font-size: 17px; font-weight: 
 .progression-review-card { margin: 12px 0 4px; padding: 16px; border: 1px solid #ecdccf; border-radius: 8px; background: #fffefa; box-shadow: var(--shadow); }
 .progression-review-heading { margin-bottom: 8px; }
 .progression-review-heading h2 { font-size: 15px; }
-.progression-review-note { margin: 0 0 11px; color: #77786f; font-size: 9px; line-height: 1.6; }
+.progression-review-note { margin: 0 0 8px; color: #77786f; font-size: 9px; line-height: 1.6; }
+.progression-review-summary { margin: 0 0 10px; color: #49664c; font-size: 10px; font-weight: 600; line-height: 1.5; }
 .progression-proposal-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin-bottom: 12px; }
-.progression-proposal { display: flex; justify-content: space-between; gap: 10px; padding: 7px 8px; border: 1px solid #f0eee6; border-radius: 5px; background: #fff; font-size: 9px; line-height: 1.4; }
+.progression-proposal { min-width: 0; padding: 9px; border: 1px solid #f0eee6; border-radius: 6px; background: #fff; font-size: 9px; line-height: 1.4; }
+.progression-proposal-heading { display: flex; justify-content: space-between; gap: 10px; }
 .progression-proposal-name { color: #52574e; }
 .progression-proposal-value { flex: 0 0 auto; color: #5b7b5d; font-weight: 700; text-align: right; }
-.progression-unclassified { grid-column: 1 / -1; margin: 0; color: #8c8f86; font-size: 8px; line-height: 1.5; }
+.progression-proposal-reason, .progression-proposal-evidence { margin: 5px 0 0; color: #74796f; font-size: 8px; line-height: 1.5; overflow-wrap: anywhere; }
+.progression-proposal-evidence { color: #8a8e84; }
+.progression-status-blockedKnee { border-color: #efcfc1; background: #fff8f4; }
+.progression-status-blockedTechnique { border-color: #ead9c5; background: #fffaf3; }
+.progression-other-details { margin: 8px 0 12px; color: #62675f; font-size: 9px; }
+.progression-other-details summary { width: fit-content; cursor: pointer; font-weight: 600; }
+.progression-other-list { display: grid; gap: 6px; margin-top: 8px; }
 .progression-approval { display: flex; align-items: flex-start; gap: 7px; color: #62675f; font-size: 9px; line-height: 1.5; }
 .progression-approval input { flex: 0 0 auto; margin: 1px 0 0; accent-color: var(--green); }
 .progression-apply-button { max-width: 280px; min-height: 36px; margin-top: 10px; font-size: 10px; }
+.progression-safety, .progression-history { margin-top: 14px; padding-top: 12px; border-top: 1px solid #ecece4; }
+.progression-safety h3, .progression-history h3 { margin: 0 0 7px; color: #52574e; font-family: Manrope, sans-serif; font-size: 10px; }
+#knee-restriction-status, .technique-block-item, .progression-history-empty { margin: 0 0 7px; color: #777d73; font-size: 8px; line-height: 1.55; }
+#knee-restriction-status.is-safety-alert { color: #9c573a; font-weight: 600; }
+.technique-block-item { padding: 7px 8px; border: 1px solid #ead9c5; border-radius: 5px; background: #fffaf3; }
+.progression-safety .progression-approval { margin-top: 8px; }
+#clear-safety-restrictions { margin-top: 8px; }
+#progression-history-list { display: grid; gap: 6px; }
+.progression-history-item { padding: 7px 8px; border: 1px solid #f0eee6; border-radius: 5px; background: #fff; }
+.progression-history-item strong { color: #52574e; font-size: 8px; }
+.progression-history-item p { margin: 3px 0 0; color: #858980; font-size: 8px; overflow-wrap: anywhere; }
 .cycle-week-indicator { min-width: 125px; display: grid; gap: 5px; color: #454a43; font-size: 10px; }
 .cycle-week-indicator strong { color: #3d694d; font-family: Manrope, sans-serif; font-size: 12px; }
 .volleyball-intro { min-height: 220px; }

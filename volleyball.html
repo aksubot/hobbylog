@@ -13,6 +13,7 @@
     <script src="storage.js" defer></script>
     <script src="navigation.js" defer></script>
     <script src="volleyball-plan.js" defer></script>
+    <script src="volleyball-progression.js" defer></script>
     <script src="volleyball.js" defer></script>
   </head>
   <body>
@@ -61,17 +62,36 @@
           </div>
           <span class="cycle-status-badge" id="cycle-status-badge"></span>
         </section>
-        <section class="progression-review-card" id="progression-review" aria-labelledby="progression-review-title" hidden>
+        <section class="progression-review-card" id="progression-review" aria-labelledby="progression-review-title">
           <div class="progression-review-heading">
             <div><p class="section-kicker">CYCLE PROGRESSION</p><h2 id="progression-review-title"></h2></div>
           </div>
-          <p class="progression-review-note">Calculated from the saved baseline using general rules. Review every proposed change with your parent/guardian and qualified coach before applying; automatic load jumps are not a substitute for technique, recovery, or readiness.</p>
+          <p class="progression-review-note">Progression is suggested only after at least two consecutive successful exposures with complete RPE, technique, pain, and recovery logs. Week 3 deload work does not count. Conservative suggestions are +2.5 kg for heavy lower-body compounds, +2.5 kg for other loaded lifts (+1 kg for dumbbells), +1.25 kg for pull-ups, or +2 minutes for easy running (maximum 60). Suggestions are for a future cycle and never change the workout without your explicit approval.</p>
+          <p class="progression-review-summary" id="progression-summary" aria-live="polite"></p>
           <div class="progression-proposal-list" id="progression-proposal-list"></div>
+          <details class="progression-other-details" id="progression-other-details" hidden>
+            <summary id="progression-other-summary">Other exercise assessments</summary>
+            <div class="progression-other-list" id="progression-other-list"></div>
+          </details>
           <label class="progression-approval" for="progression-approved">
             <input id="progression-approved" type="checkbox">
-            I reviewed these targets with my coach and parent/guardian and approve this cycle’s changes.
+            I reviewed all eligible changes with my parent/guardian and qualified coach, and approve them for the next cycle.
           </label>
-          <button class="save-button progression-apply-button" id="apply-progression" type="button" disabled><span>Apply reviewed progression</span><span aria-hidden="true">↗</span></button>
+          <button class="save-button progression-apply-button" id="apply-progression" type="button" disabled><span>Approve all eligible changes</span><span aria-hidden="true">↗</span></button>
+          <div class="progression-safety">
+            <h3>Safety restrictions</h3>
+            <p id="knee-restriction-status" aria-live="polite"></p>
+            <div id="technique-block-list"></div>
+            <label class="progression-approval" for="safety-clearance-confirm">
+              <input id="safety-clearance-confirm" type="checkbox">
+              My parent/guardian and coach reviewed the active restrictions and agree the affected training is ready to resume.
+            </label>
+            <button class="text-button" id="clear-safety-restrictions" type="button" hidden>Clear reviewed restrictions</button>
+          </div>
+          <div class="progression-history">
+            <h3>Permanent approval history</h3>
+            <div id="progression-history-list"></div>
+          </div>
         </section>
 
         <section class="intro volleyball-intro">
@@ -148,6 +168,13 @@
               <div class="volleyball-form-grid run-log-fields" id="run-log-fields" hidden>
                 <label for="run-duration">Easy run duration (min)<input id="run-duration" type="number" min="1" max="600" step="1"></label>
                 <label for="run-pace">Average pace (min/km)<input id="run-pace" type="text" inputmode="numeric" placeholder="5:00" pattern="[0-9]{1,2}:[0-5][0-9]"></label>
+                <label for="run-rpe">Run effort (RPE 1–10)<select id="run-rpe" required><option value="" selected disabled>Choose RPE</option><option value="1">1 · Very easy</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6 · Easy target</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10 · Max</option></select></label>
+                <label for="run-technique">Run comfort<select id="run-technique" required><option value="" selected disabled>Choose one</option><option value="good">Comfortable, controlled</option><option value="breakdown">Technique/comfort concern</option></select></label>
+                <label for="run-pain">Pain or symptoms<select id="run-pain" required><option value="" selected disabled>Choose one</option><option value="none">None</option><option value="knee">Knee discomfort</option><option value="swelling">Swelling</option><option value="instability">Instability</option><option value="worsening">Worsening symptoms</option><option value="other">Other pain</option></select></label>
+              </div>
+              <div class="volleyball-form-grid session-recovery-fields" id="session-recovery-fields" hidden>
+                <label for="session-recovery">Today's recovery<select id="session-recovery" required><option value="" selected disabled>Choose one</option><option value="good">Good · normal energy and recovery</option><option value="mixed">Mixed · some fatigue or soreness</option><option value="poor">Poor · unusually fatigued or unwell</option></select></label>
+                <label for="session-recovery-notes">Recovery notes <span class="optional-label">optional</span><input id="session-recovery-notes" type="text" maxlength="500" placeholder="Optional context"></label>
               </div>
               <button class="save-button" id="save-session" type="submit" hidden><span>Save training log</span><span aria-hidden="true">↗</span></button>
             </form>

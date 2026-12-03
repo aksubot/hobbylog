@@ -16,6 +16,9 @@
   const FOOD_GROUPS = new Set(["fruit", "vegetables", "whole-grains", "legumes", "nuts-seeds", "dairy-fortified", "protein-foods"]);
   const TRAINING_DAYS = new Set(["jump-strength", "push", "run", "practice", "pull", "posterior", "rest"]);
   const PROGRESSION_RULES = new Set(["none", "heavy-lower", "upper-weighted", "core-reps", "bodyweight-reps", "explosive-reps", "steady-state", "interval"]);
+  const TECHNIQUE_QUALITIES = new Set(["good", "breakdown"]);
+  const PAIN_STATUSES = new Set(["none", "knee", "other", "swelling", "instability", "worsening"]);
+  const RECOVERY_STATUSES = new Set(["good", "mixed", "poor"]);
 
   function readJson(key, description) {
     const stored = localStorage.getItem(key);
@@ -121,10 +124,24 @@
         exercise && typeof exercise.name === "string" &&
         (exercise.sets === null || (Number.isInteger(exercise.sets) && exercise.sets >= 1 && exercise.sets <= 20)) &&
         typeof exercise.reps === "string" &&
-        (exercise.weightKg === null || (Number.isFinite(exercise.weightKg) && exercise.weightKg >= 0 && exercise.weightKg <= 500))
+        (exercise.weightKg === null || (Number.isFinite(exercise.weightKg) && exercise.weightKg >= 0 && exercise.weightKg <= 500)) &&
+        (exercise.exerciseId === undefined || typeof exercise.exerciseId === "string") &&
+        (exercise.prescribedSets === undefined || exercise.prescribedSets === null || (Number.isInteger(exercise.prescribedSets) && exercise.prescribedSets >= 1 && exercise.prescribedSets <= 20)) &&
+        (exercise.prescribedReps === undefined || exercise.prescribedReps === null || typeof exercise.prescribedReps === "string") &&
+        (exercise.prescribedWeightKg === undefined || exercise.prescribedWeightKg === null || (Number.isFinite(exercise.prescribedWeightKg) && exercise.prescribedWeightKg >= 0 && exercise.prescribedWeightKg <= 500)) &&
+        (exercise.rpe === undefined || (Number.isInteger(exercise.rpe) && exercise.rpe >= 1 && exercise.rpe <= 10)) &&
+        (exercise.techniqueQuality === undefined || TECHNIQUE_QUALITIES.has(exercise.techniqueQuality)) &&
+        (exercise.painStatus === undefined || PAIN_STATUSES.has(exercise.painStatus))
       ) &&
       (session.runPaceSecondsPerKm === null || (Number.isInteger(session.runPaceSecondsPerKm) && session.runPaceSecondsPerKm >= 60 && session.runPaceSecondsPerKm <= 1800)) &&
       (session.runDurationMinutes === null || (Number.isFinite(session.runDurationMinutes) && session.runDurationMinutes > 0 && session.runDurationMinutes <= 600)) &&
+      (session.runTargetDurationMinutes === undefined || session.runTargetDurationMinutes === null || (Number.isFinite(session.runTargetDurationMinutes) && session.runTargetDurationMinutes > 0 && session.runTargetDurationMinutes <= 600)) &&
+      (session.runRpe === undefined || (Number.isInteger(session.runRpe) && session.runRpe >= 1 && session.runRpe <= 10)) &&
+      (session.runTechniqueQuality === undefined || TECHNIQUE_QUALITIES.has(session.runTechniqueQuality)) &&
+      (session.runPainStatus === undefined || PAIN_STATUSES.has(session.runPainStatus)) &&
+      (session.runExerciseId === undefined || typeof session.runExerciseId === "string") &&
+      (session.recoveryStatus === undefined || RECOVERY_STATUSES.has(session.recoveryStatus)) &&
+      (session.recoveryNotes === undefined || (typeof session.recoveryNotes === "string" && session.recoveryNotes.length <= 500)) &&
       Array.isArray(session.modifications) && session.modifications.every((item) => typeof item === "string") &&
       typeof session.tendonAlert === "boolean" &&
       (session.createdAt === undefined || Number.isFinite(session.createdAt));
@@ -153,6 +170,62 @@
       ) &&
       (baseline.reps === null || typeof baseline.reps === "string") &&
       typeof baseline.capturedFromLog === "boolean";
+  }
+
+  function isPrescriptionTarget(target) {
+    return target && typeof target === "object" && !Array.isArray(target) &&
+      (target.weightKg === undefined || target.weightKg === null || (Number.isFinite(target.weightKg) && target.weightKg >= 0 && target.weightKg <= 500)) &&
+      (target.minutes === undefined || target.minutes === null || (Number.isFinite(target.minutes) && target.minutes > 0 && target.minutes <= 600)) &&
+      (target.weightKg !== undefined || target.minutes !== undefined);
+  }
+
+  function isProgressionHistoryEntry(entry) {
+    return entry && typeof entry === "object" &&
+      typeof entry.id === "string" &&
+      typeof entry.batchId === "string" &&
+      typeof entry.exerciseId === "string" &&
+      typeof entry.exerciseName === "string" &&
+      TRAINING_DAYS.has(entry.dayType) &&
+      isPrescriptionTarget(entry.previousTarget) &&
+      isPrescriptionTarget(entry.newTarget) &&
+      typeof entry.approvedAt === "string" && Number.isFinite(Date.parse(entry.approvedAt)) &&
+      Number.isInteger(entry.effectiveCycle) && entry.effectiveCycle >= 1 &&
+      typeof entry.reason === "string" &&
+      Array.isArray(entry.performance) && entry.performance.length <= 3 &&
+      entry.performance.every((item) => item && typeof item === "object" && /^\d{4}-\d{2}-\d{2}$/.test(item.date));
+  }
+
+  function isPrescriptionOverride(entry) {
+    return entry && typeof entry === "object" &&
+      typeof entry.id === "string" &&
+      typeof entry.exerciseId === "string" &&
+      typeof entry.exerciseName === "string" &&
+      TRAINING_DAYS.has(entry.dayType) &&
+      isPrescriptionTarget(entry.target) &&
+      Number.isInteger(entry.effectiveCycle) && entry.effectiveCycle >= 1 &&
+      typeof entry.approvedAt === "string" && Number.isFinite(Date.parse(entry.approvedAt)) &&
+      typeof entry.batchId === "string" &&
+      typeof entry.historyId === "string";
+  }
+
+  function isProgressionBlock(block) {
+    return block && typeof block === "object" &&
+      typeof block.id === "string" &&
+      typeof block.exerciseId === "string" &&
+      typeof block.exerciseName === "string" &&
+      block.type === "technique" &&
+      typeof block.active === "boolean" &&
+      typeof block.reason === "string" &&
+      typeof block.createdAt === "string" && Number.isFinite(Date.parse(block.createdAt)) &&
+      (block.clearedAt === undefined || (typeof block.clearedAt === "string" && Number.isFinite(Date.parse(block.clearedAt))));
+  }
+
+  function isSafetyEvent(event) {
+    return event && typeof event === "object" &&
+      typeof event.id === "string" &&
+      ["knee-restriction-active", "knee-restriction-cleared", "technique-block-active", "technique-block-cleared"].includes(event.type) &&
+      typeof event.createdAt === "string" && Number.isFinite(Date.parse(event.createdAt)) &&
+      typeof event.description === "string";
   }
 
   function normalizeTrainingData(value) {
@@ -191,6 +264,45 @@
               capturedFromLog: baseline.capturedFromLog,
             }))
           : [],
+        progressionEngineVersion: Number.isInteger(settings.progressionEngineVersion) && settings.progressionEngineVersion >= 0
+          ? Math.min(settings.progressionEngineVersion, 1)
+          : 0,
+        activePrescriptionOverrides: Array.isArray(settings.activePrescriptionOverrides)
+          ? settings.activePrescriptionOverrides.filter(isPrescriptionOverride).map((entry) => ({
+              id: entry.id,
+              exerciseId: entry.exerciseId,
+              exerciseName: entry.exerciseName,
+              dayType: entry.dayType,
+              target: { ...entry.target },
+              effectiveCycle: entry.effectiveCycle,
+              approvedAt: entry.approvedAt,
+              batchId: entry.batchId,
+              historyId: entry.historyId,
+            }))
+          : [],
+        progressionHistory: Array.isArray(settings.progressionHistory)
+          ? settings.progressionHistory.filter(isProgressionHistoryEntry).map((entry) => ({
+              ...entry,
+              previousTarget: { ...entry.previousTarget },
+              newTarget: { ...entry.newTarget },
+              performance: entry.performance.map((item) => ({ ...item })),
+            }))
+          : [],
+        progressionBlocks: Array.isArray(settings.progressionBlocks)
+          ? settings.progressionBlocks.filter(isProgressionBlock).map((block) => ({ ...block }))
+          : [],
+        kneeRestriction: settings.kneeRestriction && typeof settings.kneeRestriction === "object" && !Array.isArray(settings.kneeRestriction)
+          ? {
+              active: settings.kneeRestriction.active === true,
+              reason: typeof settings.kneeRestriction.reason === "string" ? settings.kneeRestriction.reason : "",
+              since: typeof settings.kneeRestriction.since === "string" && Number.isFinite(Date.parse(settings.kneeRestriction.since)) ? settings.kneeRestriction.since : null,
+              clearedAt: typeof settings.kneeRestriction.clearedAt === "string" && Number.isFinite(Date.parse(settings.kneeRestriction.clearedAt)) ? settings.kneeRestriction.clearedAt : null,
+            }
+          : { active: false, reason: "", since: null, clearedAt: null },
+        kneeSafetyInitialized: settings.kneeSafetyInitialized === true,
+        safetyEvents: Array.isArray(settings.safetyEvents)
+          ? settings.safetyEvents.filter(isSafetyEvent).map((event) => ({ ...event }))
+          : [],
       },
       sessions: (value.sessions || []).filter(isTrainingSession).map((session) => ({
         id: session.id,
@@ -200,13 +312,27 @@
         week: session.week,
         kneeSoreness: session.kneeSoreness,
         exercises: session.exercises.map((exercise) => ({
+          ...(typeof exercise.exerciseId === "string" ? { exerciseId: exercise.exerciseId } : {}),
           name: exercise.name,
           sets: exercise.sets,
           reps: exercise.reps,
           weightKg: exercise.weightKg,
+          ...(exercise.prescribedSets !== undefined ? { prescribedSets: exercise.prescribedSets } : {}),
+          ...(exercise.prescribedReps !== undefined ? { prescribedReps: exercise.prescribedReps } : {}),
+          ...(exercise.prescribedWeightKg !== undefined ? { prescribedWeightKg: exercise.prescribedWeightKg } : {}),
+          ...(exercise.rpe !== undefined ? { rpe: exercise.rpe } : {}),
+          ...(exercise.techniqueQuality ? { techniqueQuality: exercise.techniqueQuality } : {}),
+          ...(exercise.painStatus ? { painStatus: exercise.painStatus } : {}),
         })),
         runPaceSecondsPerKm: session.runPaceSecondsPerKm,
         runDurationMinutes: session.runDurationMinutes,
+        ...(session.runTargetDurationMinutes !== undefined ? { runTargetDurationMinutes: session.runTargetDurationMinutes } : {}),
+        ...(session.runRpe !== undefined ? { runRpe: session.runRpe } : {}),
+        ...(session.runTechniqueQuality ? { runTechniqueQuality: session.runTechniqueQuality } : {}),
+        ...(session.runPainStatus ? { runPainStatus: session.runPainStatus } : {}),
+        ...(typeof session.runExerciseId === "string" ? { runExerciseId: session.runExerciseId } : {}),
+        ...(session.recoveryStatus ? { recoveryStatus: session.recoveryStatus } : {}),
+        ...(typeof session.recoveryNotes === "string" ? { recoveryNotes: session.recoveryNotes } : {}),
         modifications: [...session.modifications],
         tendonAlert: session.tendonAlert,
         ...(Number.isFinite(session.createdAt) ? { createdAt: session.createdAt } : {}),

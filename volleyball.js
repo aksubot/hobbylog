@@ -1,4 +1,5 @@
 const TrainingPlan = window.VolleyballTrainingPlan;
+const ProgressionEngine = window.VolleyballProgressionEngine;
 const trainingFeedback = document.querySelector("#training-feedback");
 const metricsFeedback = document.querySelector("#metrics-feedback");
 const settingsDialog = document.querySelector("#settings-dialog");
@@ -12,6 +13,7 @@ const prepareButton = document.querySelector("#prepare-session");
 const saveSessionButton = document.querySelector("#save-session");
 const exerciseContainer = document.querySelector("#session-exercises");
 const runFields = document.querySelector("#run-log-fields");
+const recoveryFields = document.querySelector("#session-recovery-fields");
 const settings = loadSettings();
 let training = loadTrainingData();
 let preparedSession = null;
@@ -37,7 +39,18 @@ function loadTrainingData() {
     return HobbylogStore.loadTrainingData();
   } catch (error) {
     window.setTimeout(() => setFeedback(trainingFeedback, `Could not read saved volleyball training data: ${error.message}`, true), 0);
-    return { settings: { practiceFrequency: 1, practiceDay: "thu", currentWeek: 1, week3Complete: false, cycleStartDate: null, appliedProgressions: 0, lastAcceptedCycle: 1, trackedCycleNumber: 1, progressionBaselines: [] }, sessions: [], metrics: [] };
+    return {
+      settings: {
+        practiceFrequency: 1, practiceDay: "thu", currentWeek: 1, week3Complete: false,
+        cycleStartDate: null, appliedProgressions: 0, lastAcceptedCycle: 1,
+        trackedCycleNumber: 1, progressionBaselines: [], progressionEngineVersion: 0,
+        activePrescriptionOverrides: [], progressionHistory: [], progressionBlocks: [],
+        kneeRestriction: { active: false, reason: "", since: null, clearedAt: null },
+        kneeSafetyInitialized: false, safetyEvents: [],
+      },
+      sessions: [],
+      metrics: [],
+    };
   }
 }
 
@@ -138,77 +151,261 @@ function initializeCycleSettings() {
   return changed;
 }
 
-function renderCycleStatus(cycle) {
-  const due = cycle.cycleNumber > training.settings.lastAcceptedCycle;
+function makeRecordId(prefix) {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function initializeProgressionSettings() {
+  let changed = false;
+  const timestamp = new Date().toISOString();
+  const templates = TrainingPlan.getBaselineTemplates();
+
+  if (training.settings.progressionEngineVersion < 1) {
+    if (training.settings.appliedProgressions > 0) {
+      const savedById = new Map(training.settings.progressionBaselines.map((baseline) => [baseline.id, baseline]));
+      for (const template of templates) {
+        const saved = savedById.get(template.id);
+        if (!saved) continue;
+        const target = {};
+        if (saved.weightKg !== template.weightKg && saved.weightKg !== null) target.weightKg = saved.weightKg;
+        if (saved.minutes !== template.minutes && saved.minutes !== null) target.minutes = saved.minutes;
+        if (!Object.keys(target).length) continue;
+        training.settings.activePrescriptionOverrides.push({
+          id: makeRecordId("legacy-prescription"),
+          exerciseId: template.id,
+          exerciseName: template.name,
+          dayType: template.dayType,
+          target,
+          effectiveCycle: Math.max(1, training.settings.lastAcceptedCycle),
+          approvedAt: timestamp,
+          batchId: "legacy-approved-baseline",
+          historyId: "legacy-approved-baseline",
+        });
+      }
+    }
+
+    const squat = templates.find((baseline) => baseline.name === "Back squat");
+    if (squat && !training.settings.progressionBlocks.some((block) => block.exerciseId === squat.id)) {
+      training.settings.progressionBlocks.push({
+        id: makeRecordId("technique-block"),
+        exerciseId: squat.id,
+        exerciseName: squat.name,
+        type: "technique",
+        active: true,
+        reason: "A previous form breakdown was reported for this squat. Keep its load unchanged until a qualified coach reviews the technique.",
+        createdAt: timestamp,
+      });
+    }
+    training.settings.progressionEngineVersion = 1;
+    changed = true;
+  }
+
+  if (!training.settings.kneeSafetyInitialized) {
+    const priorKneeAlert = training.sessions.find((session) =>
+      session.kneeSoreness > 2 ||
+      session.tendonAlert ||
+      session.exercises.some((exercise) => ["knee", "swelling", "instability", "worsening"].includes(exercise.painStatus)) ||
+      ["knee", "swelling", "instability", "worsening"].includes(session.runPainStatus)
+    );
+    if (priorKneeAlert) {
+      const since = priorKneeAlert.createdAt
+        ? new Date(priorKneeAlert.createdAt).toISOString()
+        : `${priorKneeAlert.date}T12:00:00.000Z`;
+      training.settings.kneeRestriction = {
+        active: true,
+        reason: `A previous knee/tendon alert was recorded on ${priorKneeAlert.date}.`,
+        since,
+        clearedAt: null,
+      };
+      training.settings.safetyEvents.push({
+        id: makeRecordId("safety-event"),
+        type: "knee-restriction-active",
+        createdAt: timestamp,
+        description: training.settings.kneeRestriction.reason,
+      });
+    }
+    training.settings.kneeSafetyInitialized = true;
+    changed = true;
+  }
+
+  return changed;
+}
+
+function getActivePrescriptionTargets(cycleNumber) {
+  const targets = Object.fromEntries(TrainingPlan.getBaselineTemplates().map((template) => [
+    template.id,
+    { ...template },
+  ]));
+  const overrides = [...training.settings.activePrescriptionOverrides]
+    .filter((entry) => entry.effectiveCycle <= cycleNumber)
+    .sort((first, second) => first.effectiveCycle - second.effectiveCycle || first.approvedAt.localeCompare(second.approvedAt));
+  for (const override of overrides) {
+    const current = targets[override.exerciseId];
+    if (current) targets[override.exerciseId] = { ...current, ...override.target };
+  }
+  return targets;
+}
+
+function getCycleProgressionAssessments(cycle) {
+  return ProgressionEngine.getProgressionAssessments({
+    activeTargets: getActivePrescriptionTargets(cycle.cycleNumber),
+    sessions: training.sessions,
+    cycleNumber: cycle.cycleNumber,
+    currentWeek: cycle.week,
+    cycleStartDate: training.settings.cycleStartDate,
+    kneeRestriction: training.settings.kneeRestriction,
+    progressionBlocks: training.settings.progressionBlocks,
+    progressionHistory: training.settings.progressionHistory,
+    prescriptionOverrides: training.settings.activePrescriptionOverrides,
+  });
+}
+
+function formatProgressionTarget(target) {
+  if (Number.isFinite(target.weightKg)) return `${target.weightKg} kg`;
+  if (target.weightKg === null) return "bodyweight";
+  if (Number.isFinite(target.minutes)) return `${target.minutes} min`;
+  return "not set";
+}
+
+function appendProgressionItem(container, assessment, cycleNumber) {
+  const row = document.createElement("article");
+  row.className = `progression-proposal progression-status-${assessment.status}`;
+  const heading = document.createElement("div");
+  heading.className = "progression-proposal-heading";
+  const name = document.createElement("strong");
+  name.className = "progression-proposal-name";
+  name.textContent = assessment.exerciseName;
+  const value = document.createElement("span");
+  value.className = "progression-proposal-value";
+  value.textContent = assessment.status === "eligible"
+    ? `${formatProgressionTarget(assessment.currentTarget)} → ${formatProgressionTarget(assessment.proposedTarget)}`
+    : ProgressionEngine.statusLabels[assessment.status] || "Not eligible";
+  heading.append(name, value);
+  row.append(heading);
+  const reason = document.createElement("p");
+  reason.className = "progression-proposal-reason";
+  reason.textContent = assessment.status === "eligible"
+    ? `Approved changes would start in Cycle ${cycleNumber + 1}. ${assessment.reason}`
+    : assessment.reason;
+  row.append(reason);
+  if (assessment.performanceSummary) {
+    const evidence = document.createElement("p");
+    evidence.className = "progression-proposal-evidence";
+    evidence.textContent = `Recent evidence: ${assessment.performanceSummary}`;
+    row.append(evidence);
+  }
+  container.append(row);
+}
+
+function renderProgressionReview(cycle) {
   const checkbox = document.querySelector("#progression-approved");
   if (progressionReviewCycle !== cycle.cycleNumber) {
     progressionReviewCycle = cycle.cycleNumber;
     checkbox.checked = false;
   }
-  const banner = document.querySelector("#cycle-status");
-  banner.classList.toggle("is-due", due);
-  document.querySelector("#cycle-status-title").textContent =
-    `Cycle ${cycle.cycleNumber} · Week ${cycle.week}`;
-  document.querySelector("#cycle-status-countdown").textContent = due
-    ? `Progression review is due now. The next 21-day checkpoint is in ${cycle.daysUntilNextProgression} ${cycle.daysUntilNextProgression === 1 ? "day" : "days"}.`
-    : `Next 21-day progression checkpoint in ${cycle.daysUntilNextProgression} ${cycle.daysUntilNextProgression === 1 ? "day" : "days"}.`;
-  document.querySelector("#cycle-status-badge").textContent = due ? "Review due" : "Date-tracked";
 
-  const review = document.querySelector("#progression-review");
-  review.hidden = !due;
-  if (!due) return;
+  const assessments = getCycleProgressionAssessments(cycle);
+  const eligible = assessments.filter((assessment) => assessment.status === "eligible");
+  const ineligible = assessments.filter((assessment) => assessment.status !== "eligible");
   document.querySelector("#progression-review-title").textContent =
-    `Cycle ${cycle.cycleNumber} progression proposal`;
-  const list = document.querySelector("#progression-proposal-list");
-  list.replaceChildren();
-  const proposals = TrainingPlan.getProgressionProposals(
-    training.settings.progressionBaselines,
-    0
-  );
-  let changesShown = 0;
-  for (const { baseline, proposed } of proposals) {
-    const before = formatBaselineValue(baseline);
-    const after = formatBaselineValue(proposed);
-    if (before === after) continue;
-    const row = document.createElement("div");
-    row.className = "progression-proposal";
-    const name = document.createElement("span");
-    name.className = "progression-proposal-name";
-    name.textContent = baseline.name;
-    const value = document.createElement("span");
-    value.className = "progression-proposal-value";
-    value.textContent = `${before} → ${after}`;
-    row.append(name, value);
-    list.append(row);
-    changesShown += 1;
-  }
-  const unclassifiedCount = training.settings.progressionBaselines.filter((baseline) =>
-    baseline.progressionRule === "none"
-  ).length;
-  const note = document.createElement("p");
-  note.className = "progression-unclassified";
-  note.textContent = changesShown
-    ? `${unclassifiedCount} baseline exercise(s) have no matching progression rule and stay unchanged. These are proposals, not automatic prescriptions.`
-    : "No rule-based changes are available in the saved baselines.";
-  list.append(note);
+    `Cycle ${cycle.cycleNumber} · Week ${cycle.week} progression review`;
+  document.querySelector("#progression-summary").textContent = eligible.length
+    ? `${eligible.length} exercise(s) qualify for review. Approval schedules changes for Cycle ${cycle.cycleNumber + 1}; the current cycle and workout structure stay unchanged.`
+    : "No changes are ready to approve. The app will explain what data or safety condition is still needed.";
+
+  const proposalList = document.querySelector("#progression-proposal-list");
+  proposalList.replaceChildren();
+  for (const assessment of eligible) appendProgressionItem(proposalList, assessment, cycle.cycleNumber);
+
+  const details = document.querySelector("#progression-other-details");
+  const otherList = document.querySelector("#progression-other-list");
+  otherList.replaceChildren();
+  details.hidden = ineligible.length === 0;
+  document.querySelector("#progression-other-summary").textContent =
+    `${ineligible.length} other exercise assessment(s)`;
+  for (const assessment of ineligible) appendProgressionItem(otherList, assessment, cycle.cycleNumber);
+
+  const approvalLabel = document.querySelector(".progression-approval[for='progression-approved']");
   const applyButton = document.querySelector("#apply-progression");
-  applyButton.disabled = !checkbox.checked;
+  approvalLabel.hidden = eligible.length === 0;
+  applyButton.disabled = !checkbox.checked || eligible.length === 0;
+  applyButton.hidden = eligible.length === 0;
+
+  renderSafetyStatus();
+  renderProgressionHistory();
 }
 
-function formatBaselineValue(baseline) {
-  if (baseline.weightKg !== null) return `${baseline.weightKg} kg`;
-  if (baseline.heightCm !== null) return `${baseline.heightCm} cm`;
-  if (baseline.minutes !== null) return `${baseline.minutes} min`;
-  if (baseline.rounds !== null) return `${baseline.rounds} rounds`;
-  if (baseline.reps !== null) return `${baseline.sets ?? "—"} sets × ${baseline.reps}`;
-  return "not set";
+function renderSafetyStatus() {
+  const restriction = training.settings.kneeRestriction;
+  const status = document.querySelector("#knee-restriction-status");
+  if (restriction.active) {
+    const start = restriction.since ? ` Since ${restriction.since.slice(0, 10)}.` : "";
+    status.textContent = `Knee restriction active.${start} ${restriction.reason} It will not clear automatically; jumps, running, and lower-body progression remain blocked until manually reviewed.`;
+    status.classList.add("is-safety-alert");
+  } else {
+    status.textContent = "No persistent knee restriction is active. The readiness check still runs before each jump, leg, run, and practice session.";
+    status.classList.remove("is-safety-alert");
+  }
+
+  const blocks = training.settings.progressionBlocks.filter((block) => block.active);
+  const blockList = document.querySelector("#technique-block-list");
+  blockList.replaceChildren();
+  for (const block of blocks) {
+    const item = document.createElement("p");
+    item.className = "technique-block-item";
+    item.textContent = `${block.exerciseName}: ${block.reason}`;
+    blockList.append(item);
+  }
+  const hasRestrictions = restriction.active || blocks.length > 0;
+  document.querySelector(".progression-safety .progression-approval").hidden = !hasRestrictions;
+  const clearButton = document.querySelector("#clear-safety-restrictions");
+  clearButton.hidden = !hasRestrictions;
+  clearButton.disabled = !document.querySelector("#safety-clearance-confirm").checked;
+}
+
+function renderProgressionHistory() {
+  const list = document.querySelector("#progression-history-list");
+  list.replaceChildren();
+  const history = [...training.settings.progressionHistory]
+    .sort((first, second) => second.approvedAt.localeCompare(first.approvedAt));
+  if (!history.length) {
+    const empty = document.createElement("p");
+    empty.className = "progression-history-empty";
+    empty.textContent = "Approved changes will be recorded here permanently.";
+    list.append(empty);
+    return;
+  }
+  for (const entry of history) {
+    const item = document.createElement("div");
+    item.className = "progression-history-item";
+    const title = document.createElement("strong");
+    title.textContent = `${entry.exerciseName}: ${formatProgressionTarget(entry.previousTarget)} → ${formatProgressionTarget(entry.newTarget)}`;
+    const detail = document.createElement("p");
+    detail.textContent = `Approved ${entry.approvedAt.slice(0, 10)} · effective Cycle ${entry.effectiveCycle} · batch ${entry.batchId}`;
+    item.append(title, detail);
+    list.append(item);
+  }
+}
+
+function renderCycleStatus(cycle) {
+  const banner = document.querySelector("#cycle-status");
+  banner.classList.remove("is-due");
+  document.querySelector("#cycle-status-title").textContent =
+    `Cycle ${cycle.cycleNumber} · Week ${cycle.week}`;
+  document.querySelector("#cycle-status-countdown").textContent =
+    `Next 21-day progression checkpoint in ${cycle.daysUntilNextProgression} ${cycle.daysUntilNextProgression === 1 ? "day" : "days"}. Eligible changes still require explicit approval.`;
+  document.querySelector("#cycle-status-badge").textContent = "Date-tracked";
+  renderProgressionReview(cycle);
 }
 
 function clearPreparedSession() {
   preparedSession = null;
   exerciseContainer.replaceChildren();
   runFields.hidden = true;
+  recoveryFields.hidden = true;
   saveSessionButton.hidden = true;
+  document.querySelector("#session-recovery").value = "";
+  document.querySelector("#session-recovery-notes").value = "";
   document.querySelector("#readiness-alert").textContent = "";
   document.querySelector("#readiness-alert").classList.remove("is-alert");
 }
@@ -316,6 +513,46 @@ function numberField(labelText, value, min, max, step, fieldName, placeholder = 
   return label;
 }
 
+function selectField(labelText, fieldName, options) {
+  const label = document.createElement("label");
+  label.textContent = labelText;
+  const select = document.createElement("select");
+  select.dataset.field = fieldName;
+  select.required = true;
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "Choose one";
+  placeholder.disabled = true;
+  placeholder.selected = true;
+  select.append(placeholder);
+  for (const option of options) {
+    const item = document.createElement("option");
+    item.value = option.value;
+    item.textContent = option.label;
+    select.append(item);
+  }
+  label.append(select);
+  return label;
+}
+
+function qualityOptions() {
+  return [
+    { value: "good", label: "Good · controlled" },
+    { value: "breakdown", label: "Technique concern" },
+  ];
+}
+
+function painOptions() {
+  return [
+    { value: "none", label: "None" },
+    { value: "knee", label: "Knee discomfort" },
+    { value: "swelling", label: "Swelling" },
+    { value: "instability", label: "Instability" },
+    { value: "worsening", label: "Worsening symptoms" },
+    { value: "other", label: "Other pain" },
+  ];
+}
+
 function renderPreparedExercises() {
   exerciseContainer.replaceChildren();
   if (preparedSession.warmup) {
@@ -351,10 +588,17 @@ function renderPreparedExercises() {
       const row = document.createElement("div");
       row.className = "exercise-log-inputs";
       row.dataset.exerciseIndex = String(index);
+      row.dataset.exerciseId = TrainingPlan.getBaselineId(sessionTypeInput.value, exercise.name);
       row.append(
         numberField("Sets completed", null, 1, 20, 1, "sets", String(exercise.sets), true),
         numberField("Reps per set", null, 0, 200, 1, "reps", exercise.reps, true),
-        numberField("Load (kg)", null, 0, 500, 0.5, "weightKg", exercise.weightKg === null ? "Bodyweight" : String(exercise.weightKg), exercise.weightKg !== null)
+        numberField("Load (kg)", null, 0, 500, 0.5, "weightKg", exercise.weightKg === null ? "Bodyweight" : String(exercise.weightKg), exercise.weightKg !== null),
+        selectField("Effort RPE (1–10)", "rpe", Array.from({ length: 10 }, (_, number) => ({
+          value: String(number + 1),
+          label: String(number + 1),
+        }))),
+        selectField("Technique", "techniqueQuality", qualityOptions()),
+        selectField("Pain or symptoms", "painStatus", painOptions())
       );
       card.append(row);
     }
@@ -368,9 +612,15 @@ function renderPreparedExercises() {
     exerciseContainer.append(finisher);
   }
   runFields.hidden = !preparedSession.run;
+  recoveryFields.hidden = false;
+  document.querySelector("#session-recovery").value = "";
+  document.querySelector("#session-recovery-notes").value = "";
   if (preparedSession.run) {
     document.querySelector("#run-duration").value = String(preparedSession.run.minutes);
     document.querySelector("#run-pace").value = "5:00";
+    document.querySelector("#run-rpe").value = "";
+    document.querySelector("#run-technique").value = "";
+    document.querySelector("#run-pain").value = "";
     const runNote = document.createElement("p");
     runNote.className = "conditioning-note";
     runNote.textContent =
@@ -395,10 +645,7 @@ function prepareSession() {
     return;
   }
   const cycle = getCycleInfo(sessionDateInput.value);
-  const progressionTargets = TrainingPlan.getProgressionTargets(
-    training.settings.progressionBaselines,
-    0
-  );
+  const progressionTargets = getActivePrescriptionTargets(cycle.cycleNumber);
   preparedSession = TrainingPlan.getEffectiveSession(
     day,
     Number(sorenessInput.value),
@@ -411,9 +658,13 @@ function prepareSession() {
   );
   renderPreparedExercises();
   const alert = document.querySelector("#readiness-alert");
-  alert.classList.toggle("is-alert", preparedSession.tendonAlert);
-  if (preparedSession.tendonAlert) {
-    alert.textContent = `Tendon recovery alert · soreness ${sorenessInput.value}/10. ${preparedSession.modifications.join(" ")}`;
+  const sorenessAlert = Number(sorenessInput.value) > 2;
+  alert.classList.toggle("is-alert", preparedSession.tendonAlert || sorenessAlert);
+  if (preparedSession.tendonAlert || sorenessAlert) {
+    const upperOnlyNote = day.category === "upper" && sorenessAlert
+      ? "Upper-body work may continue if comfortable; jumps, running, and lower-body progression remain restricted."
+      : "";
+    alert.textContent = `Tendon recovery alert · soreness ${sorenessInput.value}/10. ${preparedSession.modifications.join(" ")} ${upperOnlyNote}`.trim();
   } else {
     const runNote = preparedSession.run
       ? ` Easy run target: ${preparedSession.run.minutes} min at ${formatPace(preparedSession.run.paceMinSeconds)}–${formatPace(preparedSession.run.paceMaxSeconds)} min/km.`
@@ -441,26 +692,48 @@ function makeSessionLog() {
       input.value,
     ]));
     exercises.push({
+      exerciseId: card.dataset.exerciseId,
       name: exercise.name,
       sets: Number(fields.sets),
       reps: fields.reps,
       weightKg: fields.weightKg === "" ? null : Number(fields.weightKg),
+      prescribedSets: exercise.sets,
+      prescribedReps: exercise.reps,
+      prescribedWeightKg: exercise.weightKg,
+      rpe: Number(fields.rpe),
+      techniqueQuality: fields.techniqueQuality,
+      painStatus: fields.painStatus,
     });
   }
   for (const exercise of preparedSession.exercises) {
     if (exercise.sets === null || !/^\d/.test(exercise.reps)) {
-      exercises.push({ name: exercise.name, sets: null, reps: exercise.reps, weightKg: null });
+      exercises.push({
+        exerciseId: TrainingPlan.getBaselineId(day.id, exercise.name),
+        name: exercise.name,
+        sets: null,
+        reps: exercise.reps,
+        weightKg: null,
+        prescribedSets: exercise.sets,
+        prescribedReps: exercise.reps,
+        prescribedWeightKg: exercise.weightKg,
+      });
     }
   }
 
   let runPaceSecondsPerKm = null;
   let runDurationMinutes = null;
+  let runRpe;
+  let runTechniqueQuality;
+  let runPainStatus;
   if (preparedSession.run) {
     runPaceSecondsPerKm = parsePace(document.querySelector("#run-pace").value);
     runDurationMinutes = Number(document.querySelector("#run-duration").value);
     if (runPaceSecondsPerKm === null || !Number.isFinite(runDurationMinutes) || runDurationMinutes <= 0) {
       throw new Error("Enter a run pace as min:sec and a positive duration.");
     }
+    runRpe = Number(document.querySelector("#run-rpe").value);
+    runTechniqueQuality = document.querySelector("#run-technique").value;
+    runPainStatus = document.querySelector("#run-pain").value;
   }
 
   return {
@@ -470,41 +743,77 @@ function makeSessionLog() {
     cycleNumber: cycle.cycleNumber,
     week: cycle.week,
     kneeSoreness: Number(sorenessInput.value),
+    recoveryStatus: document.querySelector("#session-recovery").value,
+    recoveryNotes: document.querySelector("#session-recovery-notes").value.trim(),
     exercises,
     runPaceSecondsPerKm,
     runDurationMinutes,
+    ...(preparedSession.run ? {
+      runExerciseId: preparedSession.run.id,
+      runTargetDurationMinutes: preparedSession.run.minutes,
+      runRpe,
+      runTechniqueQuality,
+      runPainStatus,
+    } : {}),
     modifications: preparedSession.modifications,
-    tendonAlert: preparedSession.tendonAlert,
+    tendonAlert: preparedSession.tendonAlert || Number(sorenessInput.value) > 2,
     createdAt: Date.now(),
   };
 }
 
-function getBaselinesAfterSession(session) {
-  if (session.cycleNumber !== 1 || session.week !== 1) {
-    return training.settings.progressionBaselines;
+function getSettingsAfterSafetyReview(session) {
+  const next = {
+    ...training.settings,
+    kneeRestriction: { ...training.settings.kneeRestriction },
+    progressionBlocks: [...training.settings.progressionBlocks],
+    safetyEvents: [...training.settings.safetyEvents],
+  };
+  const kneePainReported = session.exercises.some((exercise) =>
+    ["knee", "swelling", "instability", "worsening"].includes(exercise.painStatus)
+  ) || ["knee", "swelling", "instability", "worsening"].includes(session.runPainStatus);
+  const kneeAlert = session.kneeSoreness > 2 || session.tendonAlert || kneePainReported;
+  if (kneeAlert && !next.kneeRestriction.active) {
+    const reason = session.kneeSoreness > 2
+      ? `Knee soreness was ${session.kneeSoreness}/10 on ${session.date}.`
+      : session.tendonAlert
+        ? `A tendon recovery alert was recorded on ${session.date}.`
+        : `Knee symptoms were recorded on ${session.date}.`;
+    const createdAt = new Date(session.createdAt).toISOString();
+    next.kneeRestriction = { active: true, reason, since: createdAt, clearedAt: null };
+    next.safetyEvents.push({
+      id: makeRecordId("safety-event"),
+      type: "knee-restriction-active",
+      createdAt,
+      description: reason,
+    });
   }
-  let changed = false;
-  const baselines = training.settings.progressionBaselines.map((baseline) => {
-    if (baseline.capturedFromLog) return baseline;
-    if (baseline.dayType === "run" && baseline.dayType === session.dayType && session.runDurationMinutes !== null) {
-      changed = true;
-      return { ...baseline, minutes: session.runDurationMinutes, capturedFromLog: true };
-    }
-    if (baseline.dayType !== session.dayType) return baseline;
-    const logged = session.exercises.find((exercise) => exercise.name === baseline.name && exercise.sets !== null);
-    if (!logged) return baseline;
-    changed = true;
-    const weightedPullUp = /pull[- ]?ups?/i.test(baseline.name) && logged.weightKg > 0;
-    return {
-      ...baseline,
-      sets: logged.sets,
-      reps: logged.reps,
-      weightKg: logged.weightKg ?? baseline.weightKg,
-      progressionRule: weightedPullUp ? "upper-weighted" : baseline.progressionRule,
-      capturedFromLog: true,
-    };
-  });
-  return changed ? baselines : training.settings.progressionBaselines;
+
+  const techniqueConcerns = session.exercises
+    .filter((exercise) => exercise.techniqueQuality === "breakdown")
+    .map((exercise) => ({ exerciseId: exercise.exerciseId, exerciseName: exercise.name }));
+  if (session.runTechniqueQuality === "breakdown") {
+    techniqueConcerns.push({ exerciseId: session.runExerciseId, exerciseName: "Easy aerobic run" });
+  }
+  for (const concern of techniqueConcerns) {
+    if (next.progressionBlocks.some((block) => block.exerciseId === concern.exerciseId && block.active)) continue;
+    const createdAt = new Date(session.createdAt).toISOString();
+    const reason = `Technique was marked as a concern on ${session.date}. Keep this exercise's progression blocked until a qualified coach reviews it.`;
+    next.progressionBlocks.push({
+      id: makeRecordId("technique-block"),
+      ...concern,
+      type: "technique",
+      active: true,
+      reason,
+      createdAt,
+    });
+    next.safetyEvents.push({
+      id: makeRecordId("safety-event"),
+      type: "technique-block-active",
+      createdAt,
+      description: `${concern.exerciseName}: ${reason}`,
+    });
+  }
+  return next;
 }
 
 function saveSession(event) {
@@ -519,8 +828,7 @@ function saveSession(event) {
     const nextTraining = {
       ...training,
       settings: {
-        ...training.settings,
-        progressionBaselines: getBaselinesAfterSession(session),
+        ...getSettingsAfterSafetyReview(session),
       },
       sessions: [...training.sessions, session],
     };
@@ -530,6 +838,7 @@ function saveSession(event) {
     setFeedback(trainingFeedback, `Could not save this session: ${error.message}`, true);
     return;
   }
+  document.querySelector("#safety-clearance-confirm").checked = false;
   const paceWarning = session.runPaceSecondsPerKm !== null && session.runPaceSecondsPerKm < 285
     ? " Pace warning: this is faster than 4:45 min/km; keep Zone 2 conversational to manage leg fatigue."
     : "";
@@ -629,13 +938,17 @@ function renderHistory() {
     const work = session.exercises.map((exercise) =>
       exercise.sets === null
         ? exercise.name
-        : `${exercise.name}: ${exercise.sets}×${exercise.reps}${exercise.weightKg === null ? "" : ` @ ${exercise.weightKg} kg`}`
+        : `${exercise.name}: ${exercise.sets}×${exercise.reps}${exercise.weightKg === null ? "" : ` @ ${exercise.weightKg} kg`}${Number.isInteger(exercise.rpe) ? ` · RPE ${exercise.rpe}` : ""}${exercise.techniqueQuality ? ` · technique ${exercise.techniqueQuality}` : ""}${exercise.painStatus ? ` · ${exercise.painStatus === "none" ? "no pain" : exercise.painStatus}` : ""}`
     ).join(" · ");
-    const run = session.runPaceSecondsPerKm === null ? "" : `${session.runDurationMinutes} min @ ${formatPace(session.runPaceSecondsPerKm)} min/km`;
+    const run = session.runPaceSecondsPerKm === null
+      ? ""
+      : `${session.runDurationMinutes} min @ ${formatPace(session.runPaceSecondsPerKm)} min/km${Number.isInteger(session.runRpe) ? ` · RPE ${session.runRpe}` : ""}${session.runTechniqueQuality ? ` · technique ${session.runTechniqueQuality}` : ""}${session.runPainStatus ? ` · ${session.runPainStatus === "none" ? "no pain" : session.runPainStatus}` : ""}`;
     details.textContent = [
       new Date(`${session.date}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }),
       `Week ${session.week}`,
       `knee ${session.kneeSoreness}/10`,
+      session.recoveryStatus ? `recovery ${session.recoveryStatus}` : "",
+      session.recoveryNotes,
       run,
       work,
     ].filter(Boolean).join(" · ");
@@ -754,6 +1067,8 @@ function renderChartPanel(title, unit, entries, valueOf, formatValue, pace = fal
 }
 
 function render() {
+  document.querySelector("#progression-approved").checked = false;
+  document.querySelector("#safety-clearance-confirm").checked = false;
   renderProfile();
   renderSchedule();
   renderHistory();
@@ -762,7 +1077,7 @@ function render() {
 function exportTraining() {
   const cycle = getCycleInfo();
   const payload = {
-    exportVersion: 1,
+    exportVersion: 2,
     exportedAt: new Date().toISOString(),
     profile: TrainingPlan.profile,
     program: {
@@ -774,6 +1089,11 @@ function exportTraining() {
       appliedProgressions: training.settings.appliedProgressions,
       lastAcceptedCycle: training.settings.lastAcceptedCycle,
       progressionBaselines: training.settings.progressionBaselines,
+      activePrescriptionOverrides: training.settings.activePrescriptionOverrides,
+      progressionHistory: training.settings.progressionHistory,
+      progressionBlocks: training.settings.progressionBlocks,
+      kneeRestriction: training.settings.kneeRestriction,
+      safetyEvents: training.settings.safetyEvents,
       practiceFrequency: training.settings.practiceFrequency,
       practiceDay: training.settings.practiceDay,
     },
@@ -811,28 +1131,121 @@ document.querySelector("#practice-day").addEventListener("change", (event) => {
 });
 
 document.querySelector("#progression-approved").addEventListener("change", (event) => {
-  document.querySelector("#apply-progression").disabled = !event.target.checked;
+  const applyButton = document.querySelector("#apply-progression");
+  applyButton.disabled = !event.target.checked || applyButton.hidden;
 });
 
 document.querySelector("#apply-progression").addEventListener("click", () => {
   const cycle = getCycleInfo();
-  if (!document.querySelector("#progression-approved").checked || cycle.cycleNumber <= training.settings.lastAcceptedCycle) {
+  if (!document.querySelector("#progression-approved").checked) {
     setFeedback(trainingFeedback, "Review the proposed changes and confirm with a parent/guardian and coach before applying.", true);
     return;
   }
-  const updatedById = new Map(TrainingPlan.getProgressionProposals(
-    training.settings.progressionBaselines,
-    0
-  ).map(({ baseline, proposed }) => [baseline.id, proposed]));
-  training.settings.progressionBaselines = training.settings.progressionBaselines.map((baseline) =>
-    updatedById.get(baseline.id) || baseline
+  const assessments = getCycleProgressionAssessments(cycle);
+  const approvedAt = new Date().toISOString();
+  const batchId = makeRecordId("progression-batch");
+  const historyEntries = ProgressionEngine.createApprovalBatch(
+    assessments,
+    batchId,
+    approvedAt,
+    cycle.cycleNumber + 1
   );
-  training.settings.appliedProgressions += 1;
-  training.settings.lastAcceptedCycle = cycle.cycleNumber;
-  training.settings.trackedCycleNumber = cycle.cycleNumber;
+  if (!historyEntries.length) {
+    document.querySelector("#progression-approved").checked = false;
+    render();
+    setFeedback(trainingFeedback, "No exercises currently meet the progression rules. No targets were changed.", true);
+    return;
+  }
+  const overrides = historyEntries.map((entry) => ({
+    id: entry.id,
+    exerciseId: entry.exerciseId,
+    exerciseName: entry.exerciseName,
+    dayType: entry.dayType,
+    target: { ...entry.newTarget },
+    effectiveCycle: entry.effectiveCycle,
+    approvedAt: entry.approvedAt,
+    batchId: entry.batchId,
+    historyId: entry.id,
+  }));
+  const nextTraining = {
+    ...training,
+    settings: {
+      ...training.settings,
+      activePrescriptionOverrides: [...training.settings.activePrescriptionOverrides, ...overrides],
+      progressionHistory: [...training.settings.progressionHistory, ...historyEntries],
+      appliedProgressions: training.settings.appliedProgressions + 1,
+      lastAcceptedCycle: cycle.cycleNumber,
+      trackedCycleNumber: cycle.cycleNumber,
+    },
+  };
+  try {
+    HobbylogStore.saveTrainingData(nextTraining);
+    training = nextTraining;
+  } catch (error) {
+    setFeedback(trainingFeedback, `Could not save approved progression: ${error.message}`, true);
+    return;
+  }
   document.querySelector("#progression-approved").checked = false;
   clearPreparedSession();
-  persistTraining("Reviewed progression applied to the saved exercise baselines.", trainingFeedback);
+  render();
+  syncAfterSave("Approved changes will begin in Cycle " + (cycle.cycleNumber + 1) + ".", trainingFeedback);
+  if (!settings.token || !settings.gistId) {
+    setFeedback(trainingFeedback, `Approved ${historyEntries.length} eligible change(s). They take effect in Cycle ${cycle.cycleNumber + 1}. Saved on this device.`);
+  }
+});
+
+document.querySelector("#safety-clearance-confirm").addEventListener("change", () => {
+  document.querySelector("#clear-safety-restrictions").disabled =
+    !document.querySelector("#safety-clearance-confirm").checked;
+});
+
+document.querySelector("#clear-safety-restrictions").addEventListener("click", () => {
+  if (!document.querySelector("#safety-clearance-confirm").checked) {
+    setFeedback(trainingFeedback, "Confirm that a parent/guardian and coach reviewed the restrictions before clearing them.", true);
+    return;
+  }
+  const clearedAt = new Date().toISOString();
+  const nextSettings = {
+    ...training.settings,
+    kneeRestriction: training.settings.kneeRestriction.active
+      ? { ...training.settings.kneeRestriction, active: false, clearedAt }
+      : training.settings.kneeRestriction,
+    progressionBlocks: training.settings.progressionBlocks.map((block) => {
+      if (!block.active) return block;
+      return { ...block, active: false, clearedAt };
+    }),
+    safetyEvents: [...training.settings.safetyEvents],
+  };
+  if (training.settings.kneeRestriction.active) {
+    nextSettings.safetyEvents.push({
+      id: makeRecordId("safety-event"),
+      type: "knee-restriction-cleared",
+      createdAt: clearedAt,
+      description: "Knee restriction manually cleared after guardian/coach review.",
+    });
+  }
+  for (const block of training.settings.progressionBlocks.filter((item) => item.active)) {
+    nextSettings.safetyEvents.push({
+      id: makeRecordId("safety-event"),
+      type: "technique-block-cleared",
+      createdAt: clearedAt,
+      description: `${block.exerciseName} technique block manually cleared after guardian/coach review.`,
+    });
+  }
+  const nextTraining = { ...training, settings: nextSettings };
+  try {
+    HobbylogStore.saveTrainingData(nextTraining);
+    training = nextTraining;
+  } catch (error) {
+    setFeedback(trainingFeedback, `Could not clear safety restrictions: ${error.message}`, true);
+    return;
+  }
+  document.querySelector("#safety-clearance-confirm").checked = false;
+  render();
+  syncAfterSave("Safety restrictions manually cleared after review.", trainingFeedback);
+  if (!settings.token || !settings.gistId) {
+    setFeedback(trainingFeedback, "Safety restrictions manually cleared after review. The event remains in safety history. Saved on this device.");
+  }
 });
 
 document.querySelector("#complete-week-three").addEventListener("click", () => {
@@ -862,6 +1275,18 @@ sorenessInput.addEventListener("input", () => {
   document.querySelector("#soreness-value").textContent = `${sorenessInput.value}/10`;
   prepareButton.disabled = false;
   clearPreparedSession();
+});
+
+sorenessInput.addEventListener("pointerdown", () => {
+  sorenessTouched = true;
+  prepareButton.disabled = false;
+});
+
+sorenessInput.addEventListener("keydown", (event) => {
+  if (["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "End", "Home", "PageDown", "PageUp"].includes(event.key)) {
+    sorenessTouched = true;
+    prepareButton.disabled = false;
+  }
 });
 
 prepareButton.addEventListener("click", prepareSession);
@@ -898,6 +1323,7 @@ document.querySelector("#settings-form").addEventListener("submit", async (event
     Object.assign(settings, nextSettings);
     training = result.training;
     initializeCycleSettings();
+    initializeProgressionSettings();
     progressionReviewCycle = null;
     document.querySelector("#progression-approved").checked = false;
     HobbylogStore.saveTrainingData(training);
@@ -931,13 +1357,16 @@ document.querySelector("#disconnect-gist").addEventListener("click", () => {
 renderSessionTypes();
 prepareButton.disabled = true;
 const cycleSettingsChanged = initializeCycleSettings();
+const progressionSettingsChanged = initializeProgressionSettings();
 for (const radio of document.querySelectorAll('input[name="practice-frequency"]')) {
   radio.checked = Number(radio.value) === training.settings.practiceFrequency;
 }
 document.querySelector("#practice-day").value = training.settings.practiceDay;
 setSyncStatus(settings.token && settings.gistId ? "Connected to your GitHub Gist." : "Training logs are saved on this device.");
 render();
-if (cycleSettingsChanged) persistTraining("Automatic cycle tracking initialized.", trainingFeedback);
+if (cycleSettingsChanged || progressionSettingsChanged) {
+  persistTraining("Automatic cycle and safety tracking initialized.", trainingFeedback);
+}
 
 function refreshCycleDate() {
   const nextToday = dateKey(new Date());
