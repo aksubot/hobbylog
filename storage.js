@@ -5,6 +5,7 @@
   const SLEEP_KEY = "hobbylog.sleep.v1";
   const NUTRITION_KEY = "hobbylog.nutrition.v1";
   const HAIR_KEY = "hobbylog.hair.v1";
+  const TRAINING_KEY = "hobbylog.volleyball-training.v1";
   const SETTINGS_KEY = "hobbylog.github.v1";
   const GIST_FILENAME = "hobbylog-workouts.json";
   const GITHUB_API = "https://api.github.com";
@@ -13,6 +14,8 @@
   const MEAL_TYPES = new Set(["breakfast", "lunch", "dinner", "snack"]);
   const PORTION_SIZES = new Set(["small", "medium", "large"]);
   const FOOD_GROUPS = new Set(["fruit", "vegetables", "whole-grains", "legumes", "nuts-seeds", "dairy-fortified", "protein-foods"]);
+  const TRAINING_DAYS = new Set(["jump-strength", "push", "run", "practice", "pull", "posterior", "rest"]);
+  const PROGRESSION_RULES = new Set(["none", "heavy-lower", "upper-weighted", "core-reps", "bodyweight-reps", "explosive-reps", "steady-state", "interval"]);
 
   function readJson(key, description) {
     const stored = localStorage.getItem(key);
@@ -104,6 +107,119 @@
       ? value.schedule.filter((day) => Number.isInteger(day) && day >= 0 && day <= 6).slice(0, 7)
       : [3, 6];
     return { washes, schedule: [...new Set(schedule)] };
+  }
+
+  function isTrainingSession(session) {
+    return session && typeof session === "object" &&
+      typeof session.id === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(session.date) &&
+      TRAINING_DAYS.has(session.dayType) &&
+      (session.cycleNumber === undefined || (Number.isInteger(session.cycleNumber) && session.cycleNumber >= 1)) &&
+      Number.isInteger(session.week) && session.week >= 1 && session.week <= 3 &&
+      Number.isInteger(session.kneeSoreness) && session.kneeSoreness >= 0 && session.kneeSoreness <= 10 &&
+      Array.isArray(session.exercises) && session.exercises.every((exercise) =>
+        exercise && typeof exercise.name === "string" &&
+        (exercise.sets === null || (Number.isInteger(exercise.sets) && exercise.sets >= 1 && exercise.sets <= 20)) &&
+        typeof exercise.reps === "string" &&
+        (exercise.weightKg === null || (Number.isFinite(exercise.weightKg) && exercise.weightKg >= 0 && exercise.weightKg <= 500))
+      ) &&
+      (session.runPaceSecondsPerKm === null || (Number.isInteger(session.runPaceSecondsPerKm) && session.runPaceSecondsPerKm >= 60 && session.runPaceSecondsPerKm <= 1800)) &&
+      (session.runDurationMinutes === null || (Number.isFinite(session.runDurationMinutes) && session.runDurationMinutes > 0 && session.runDurationMinutes <= 600)) &&
+      Array.isArray(session.modifications) && session.modifications.every((item) => typeof item === "string") &&
+      typeof session.tendonAlert === "boolean" &&
+      (session.createdAt === undefined || Number.isFinite(session.createdAt));
+  }
+
+  function isTrainingMetric(metric) {
+    return metric && typeof metric === "object" &&
+      typeof metric.id === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(metric.date) &&
+      ["bodyWeightKg", "approachReachCm", "proteinG"].every((key) =>
+        metric[key] === null || (Number.isFinite(metric[key]) && metric[key] >= 0)
+      ) &&
+      ["bodyWeightKg", "approachReachCm", "proteinG"].some((key) => metric[key] !== null) &&
+      (metric.createdAt === undefined || Number.isFinite(metric.createdAt));
+  }
+
+  function isProgressionBaseline(baseline) {
+    return baseline && typeof baseline === "object" &&
+      typeof baseline.id === "string" &&
+      typeof baseline.name === "string" &&
+      TRAINING_DAYS.has(baseline.dayType) &&
+      PROGRESSION_RULES.has(baseline.progressionRule) &&
+      typeof baseline.equipment === "string" &&
+      ["sets", "weightKg", "heightCm", "minutes", "rounds"].every((key) =>
+        baseline[key] === null || (Number.isFinite(baseline[key]) && baseline[key] >= 0)
+      ) &&
+      (baseline.reps === null || typeof baseline.reps === "string") &&
+      typeof baseline.capturedFromLog === "boolean";
+  }
+
+  function normalizeTrainingData(value) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      throw new Error("Saved volleyball training data has an unexpected format.");
+    }
+    const settings = value.settings && typeof value.settings === "object" && !Array.isArray(value.settings)
+      ? value.settings
+      : {};
+    if (!Array.isArray(value.sessions || []) || !Array.isArray(value.metrics || [])) {
+      throw new Error("Saved volleyball training logs have an unexpected format.");
+    }
+    return {
+      settings: {
+        practiceFrequency: settings.practiceFrequency === 3 ? 3 : 1,
+        practiceDay: ["tue", "thu", "fri"].includes(settings.practiceDay) ? settings.practiceDay : "thu",
+        currentWeek: Number.isInteger(settings.currentWeek) && settings.currentWeek >= 1 && settings.currentWeek <= 3 ? settings.currentWeek : 1,
+        week3Complete: settings.week3Complete === true,
+        cycleStartDate: typeof settings.cycleStartDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(settings.cycleStartDate) ? settings.cycleStartDate : null,
+        appliedProgressions: Number.isInteger(settings.appliedProgressions) && settings.appliedProgressions >= 0 && settings.appliedProgressions <= 100 ? settings.appliedProgressions : 0,
+        lastAcceptedCycle: Number.isInteger(settings.lastAcceptedCycle) && settings.lastAcceptedCycle >= 1 ? settings.lastAcceptedCycle : 1,
+        trackedCycleNumber: Number.isInteger(settings.trackedCycleNumber) && settings.trackedCycleNumber >= 1 ? settings.trackedCycleNumber : 1,
+        progressionBaselines: Array.isArray(settings.progressionBaselines)
+          ? settings.progressionBaselines.filter(isProgressionBaseline).map((baseline) => ({
+              id: baseline.id,
+              name: baseline.name,
+              dayType: baseline.dayType,
+              progressionRule: baseline.progressionRule,
+              equipment: baseline.equipment,
+              sets: baseline.sets,
+              reps: baseline.reps,
+              weightKg: baseline.weightKg,
+              heightCm: baseline.heightCm,
+              minutes: baseline.minutes,
+              rounds: baseline.rounds,
+              capturedFromLog: baseline.capturedFromLog,
+            }))
+          : [],
+      },
+      sessions: (value.sessions || []).filter(isTrainingSession).map((session) => ({
+        id: session.id,
+        date: session.date,
+        dayType: session.dayType,
+        ...(Number.isInteger(session.cycleNumber) ? { cycleNumber: session.cycleNumber } : {}),
+        week: session.week,
+        kneeSoreness: session.kneeSoreness,
+        exercises: session.exercises.map((exercise) => ({
+          name: exercise.name,
+          sets: exercise.sets,
+          reps: exercise.reps,
+          weightKg: exercise.weightKg,
+        })),
+        runPaceSecondsPerKm: session.runPaceSecondsPerKm,
+        runDurationMinutes: session.runDurationMinutes,
+        modifications: [...session.modifications],
+        tendonAlert: session.tendonAlert,
+        ...(Number.isFinite(session.createdAt) ? { createdAt: session.createdAt } : {}),
+      })),
+      metrics: (value.metrics || []).filter(isTrainingMetric).map((metric) => ({
+        id: metric.id,
+        date: metric.date,
+        bodyWeightKg: metric.bodyWeightKg,
+        approachReachCm: metric.approachReachCm,
+        proteinG: metric.proteinG,
+        ...(Number.isFinite(metric.createdAt) ? { createdAt: metric.createdAt } : {}),
+      })),
+    };
   }
 
   function isNutritionMeal(meal) {
@@ -221,6 +337,11 @@
     return data ? normalizeHairData(data) : { washes: {}, schedule: [3, 6] };
   }
 
+  function loadTrainingData() {
+    const data = readJson(TRAINING_KEY, "Saved volleyball training data");
+    return data ? normalizeTrainingData(data) : normalizeTrainingData({ settings: {}, sessions: [], metrics: [] });
+  }
+
   function loadSettings() {
     const data = readJson(SETTINGS_KEY, "Saved Gist settings");
     return data && typeof data === "object"
@@ -253,6 +374,10 @@
 
   function saveHairData(data) {
     localStorage.setItem(HAIR_KEY, JSON.stringify(normalizeHairData(data)));
+  }
+
+  function saveTrainingData(data) {
+    localStorage.setItem(TRAINING_KEY, JSON.stringify(normalizeTrainingData(data)));
   }
 
   function saveSettings(settings) {
@@ -306,18 +431,20 @@
       sleep: normalizeSleepLogs(parsed.sleep || {}),
       nutrition: normalizeNutritionData(parsed.nutrition || { meals: [], water: {} }),
       hair: normalizeHairData(parsed.hair || { washes: {}, schedule: [3, 6] }),
+      training: normalizeTrainingData(parsed.training || { settings: {}, sessions: [], metrics: [] }),
     };
   }
 
   function currentData() {
     return {
-      version: 6,
+      version: 7,
       workouts: loadWorkouts(),
       music: loadMusicSessions(),
       business: loadBusinessLogs(),
       sleep: loadSleepLogs(),
       nutrition: loadNutritionData(),
       hair: loadHairData(),
+      training: loadTrainingData(),
     };
   }
 
@@ -341,7 +468,7 @@
       }),
     });
     const gist = await readGitHubResponse(response, "Could not create a secret Gist");
-    return { gistId: gist.id, workouts: data.workouts, music: data.music, business: data.business, sleep: data.sleep, nutrition: data.nutrition, hair: data.hair };
+    return { gistId: gist.id, workouts: data.workouts, music: data.music, business: data.business, sleep: data.sleep, nutrition: data.nutrition, hair: data.hair, training: data.training };
   }
 
   async function syncToGist(token, gistId) {
@@ -369,6 +496,8 @@
     saveNutritionData,
     loadHairData,
     saveHairData,
+    loadTrainingData,
+    saveTrainingData,
     saveSettings,
     removeSettings,
     connectToGist,

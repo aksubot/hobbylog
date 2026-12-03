@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f4ed">
+    <meta name="description" content="A configurable volleyball training cycle, readiness check, and progress log.">
+    <title>Volleyball training — Hobbylog</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="storage.js" defer></script>
+    <script src="navigation.js" defer></script>
+    <script src="volleyball-plan.js" defer></script>
+    <script src="volleyball.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="overview.html" aria-label="Hobbylog home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M7 21.5 13.2 7l4.1 10.1 2.2-5.3L25 25" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="7" cy="24" r="2" fill="currentColor"/>
+              <circle cx="25" cy="25" r="2" fill="currentColor"/>
+            </svg>
+          </span>
+          <span>hobbylog<span class="brand-dot">.</span></span>
+        </a>
+        <button class="nav-menu-button" id="toggle-nav" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Open tracker menu">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <nav class="main-nav" id="main-nav" aria-label="Hobby trackers">
+          <a class="nav-link" href="overview.html">Overview</a>
+          <a class="nav-link" href="music.html">Music</a>
+          <a class="nav-link" href="business.html">Business</a>
+          <a class="nav-link" href="sleep.html">Sleep</a>
+          <a class="nav-link" href="nutrition.html">Nutrition</a>
+          <a class="nav-link" href="hair.html">Hair</a>
+        </nav>
+        <div class="topbar-right">
+          <span class="local-badge"><span></span> Your personal tracker</span>
+          <button class="connection-button" id="open-settings" type="button">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M7.5 12.5 12.5 7.5M6.25 8.75l-1.5 1.5a3.536 3.536 0 0 0 5 5l1.5-1.5M13.75 11.25l1.5-1.5a3.536 3.536 0 0 0-5-5l-1.5 1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            <span id="connection-label">Connect a Gist</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="volleyball-page">
+        <section class="cycle-status" id="cycle-status" aria-live="polite" aria-label="Automatic training cycle status">
+          <span class="cycle-status-mark" aria-hidden="true">↻</span>
+          <div class="cycle-status-copy">
+            <p class="cycle-status-title" id="cycle-status-title"></p>
+            <p class="cycle-status-countdown" id="cycle-status-countdown"></p>
+          </div>
+          <span class="cycle-status-badge" id="cycle-status-badge"></span>
+        </section>
+        <section class="progression-review-card" id="progression-review" aria-labelledby="progression-review-title" hidden>
+          <div class="progression-review-heading">
+            <div><p class="section-kicker">CYCLE PROGRESSION</p><h2 id="progression-review-title"></h2></div>
+          </div>
+          <p class="progression-review-note">Calculated from the saved baseline using general rules. Review every proposed change with your parent/guardian and qualified coach before applying; automatic load jumps are not a substitute for technique, recovery, or readiness.</p>
+          <div class="progression-proposal-list" id="progression-proposal-list"></div>
+          <label class="progression-approval" for="progression-approved">
+            <input id="progression-approved" type="checkbox">
+            I reviewed these targets with my coach and parent/guardian and approve this cycle’s changes.
+          </label>
+          <button class="save-button progression-apply-button" id="apply-progression" type="button" disabled><span>Apply reviewed progression</span><span aria-hidden="true">↗</span></button>
+        </section>
+
+        <section class="intro volleyball-intro">
+          <div class="intro-copy">
+            <div class="eyebrow"><span class="eyebrow-line"></span> VOLLEYBALL · THREE-WEEK CYCLE</div>
+            <h1>Jump higher.<br><span>Build patiently.</span></h1>
+            <p>A flexible training plan with a knee-readiness check, practice-aware scheduling, and progress logs.</p>
+          </div>
+          <div class="intro-art" aria-hidden="true">
+            <div class="sun"></div>
+            <div class="art-path"></div>
+            <div class="art-caption"><span class="sparkle">✳</span> good reps, good recovery</div>
+            <div class="art-leaf leaf-one"></div>
+            <div class="art-leaf leaf-two"></div>
+          </div>
+        </section>
+
+        <section class="volleyball-stats" aria-label="Athlete profile">
+          <article class="stat-card"><span class="stat-icon mint-icon" aria-hidden="true">🏐</span><div><p class="stat-label">Athlete</p><p class="stat-value" id="athlete-basics"></p></div></article>
+          <article class="stat-card"><span class="stat-icon peach-icon" aria-hidden="true">↟</span><div><p class="stat-label">Jump benchmark</p><p class="stat-value" id="jump-benchmark"></p></div></article>
+          <article class="stat-card"><span class="stat-icon lavender-icon" aria-hidden="true">◉</span><div><p class="stat-label">Nutrition targets</p><p class="stat-value" id="nutrition-targets"></p></div></article>
+        </section>
+        <p class="volleyball-stats-note" id="athlete-goals"></p>
+
+        <section class="plan-card" aria-labelledby="volleyball-plan-heading">
+          <div class="plan-header">
+            <div><p class="section-kicker">RULE-BASED WEEKLY PLAN</p><h2 id="volleyball-plan-heading">Set your practice rhythm</h2></div>
+            <span class="plan-date-badge" id="week-caption"></span>
+          </div>
+          <div class="volleyball-controls">
+            <fieldset class="frequency-control">
+              <legend>Practice frequency</legend>
+              <label><input type="radio" name="practice-frequency" value="1"> 1× / week</label>
+              <label><input type="radio" name="practice-frequency" value="3"> 3× / week</label>
+            </fieldset>
+            <label id="practice-day-wrap" for="practice-day">Practice day
+              <select id="practice-day">
+                <option value="tue">Tuesday</option>
+                <option value="thu">Thursday</option>
+                <option value="fri">Friday</option>
+              </select>
+            </label>
+            <div class="cycle-week-indicator"><span>Current phase</span><strong id="current-week"></strong></div>
+          </div>
+          <div class="weekly-rhythm volleyball-rhythm" id="volleyball-schedule" aria-label="Training schedule for the selected practice frequency"></div>
+          <p class="plan-safety-note"><span aria-hidden="true">↳</span> With three practices, the two lower-body templates are consolidated on Saturday, jump drills are removed, and Sunday stays a full rest day. On one-practice weeks, lower-body sessions are never scheduled the day before practice.</p>
+          <div class="phase-summary volleyball-phase">
+            <span class="phase-number" id="cycle-week-number"></span>
+            <div class="phase-copy"><p class="phase-title" id="cycle-week-title"></p><p class="phase-description" id="cycle-week-description"></p></div>
+          </div>
+          <div class="week-complete-row" id="week-complete-row" hidden>
+            <p id="week-complete-message"></p>
+            <button class="text-button" id="complete-week-three" type="button">Mark Week 3 complete · unlock Max Jump Test ↗</button>
+            <button class="text-button" id="max-jump-test" type="button" hidden>Log Max Jump Test reach ↗</button>
+          </div>
+        </section>
+
+        <section class="volleyball-work-layout" aria-label="Prepare and log a training session">
+          <section class="log-card volleyball-session-card">
+            <div class="log-card-top"><div><p class="section-kicker">READINESS GATE</p><h2>Prepare a session</h2></div><span class="log-sparkle" aria-hidden="true">⚡</span></div>
+            <p class="volleyball-help">Check soreness before any jump, leg, run, or volleyball session. A score above 2 hides impact work and running.</p>
+            <form id="training-session-form">
+              <div class="volleyball-form-grid">
+                <label for="session-date">Session date<input id="session-date" type="date" required></label>
+                <label for="session-type">Day type<select id="session-type"></select></label>
+              </div>
+              <label class="soreness-label" for="knee-soreness">Knee soreness: <output id="soreness-value">0/10</output>
+                <input id="knee-soreness" type="range" min="0" max="10" value="0">
+              </label>
+              <p class="volleyball-help">Move the slider to confirm today’s check-in, even when soreness is 0.</p>
+              <button class="save-button" id="prepare-session" type="button"><span>Check readiness &amp; prepare</span><span aria-hidden="true">↗</span></button>
+              <div class="readiness-alert" id="readiness-alert" role="status" aria-live="polite"></div>
+              <div class="session-exercises" id="session-exercises"></div>
+              <div class="volleyball-form-grid run-log-fields" id="run-log-fields" hidden>
+                <label for="run-duration">Easy run duration (min)<input id="run-duration" type="number" min="1" max="600" step="1"></label>
+                <label for="run-pace">Average pace (min/km)<input id="run-pace" type="text" inputmode="numeric" placeholder="5:00" pattern="[0-9]{1,2}:[0-5][0-9]"></label>
+              </div>
+              <button class="save-button" id="save-session" type="submit" hidden><span>Save training log</span><span aria-hidden="true">↗</span></button>
+            </form>
+            <div class="log-feedback" id="training-feedback" role="status" aria-live="polite"></div>
+          </section>
+
+          <section class="log-card metrics-card">
+            <div class="log-card-top"><div><p class="section-kicker">DAILY PROGRESS</p><h2>Log your metrics</h2></div><span class="log-sparkle" aria-hidden="true">↗</span></div>
+            <form id="metrics-form">
+              <label for="metrics-date">Date<input id="metrics-date" type="date" required></label>
+              <div class="volleyball-form-grid">
+                <label for="body-weight">Body weight (kg)<input id="body-weight" type="number" min="20" max="300" step="0.1" placeholder="e.g. 68"></label>
+                <label for="approach-reach">Approach jump reach (cm)<input id="approach-reach" type="number" min="0" max="400" step="0.1" placeholder="Measure against 235 cm net"></label>
+                <label for="protein-intake">Protein today (g)<input id="protein-intake" type="number" min="0" max="500" step="1" placeholder="Target 120–145 g"></label>
+              </div>
+              <button class="save-button" type="submit"><span>Save daily metrics</span><span aria-hidden="true">↗</span></button>
+            </form>
+            <div class="log-feedback" id="metrics-feedback" role="status" aria-live="polite"></div>
+          </section>
+        </section>
+
+        <section class="volleyball-history" aria-label="Progress history">
+          <div class="volleyball-section-heading"><div><p class="section-kicker">YOUR HISTORY</p><h2>Progress at a glance</h2></div><button class="text-button export-button" id="export-training" type="button">Export logs as JSON ↗</button></div>
+          <div class="training-charts" id="training-charts"></div>
+          <div class="training-history-columns">
+            <section class="recent-card"><div class="recent-heading"><div><p class="section-kicker">TRAINING</p><h2>Recent sessions</h2></div><span class="recent-count" id="session-count">0</span></div><div class="recent-list" id="session-history"></div></section>
+            <section class="recent-card"><div class="recent-heading"><div><p class="section-kicker">DAILY CHECK-INS</p><h2>Recent metrics</h2></div><span class="recent-count" id="metric-count">0</span></div><div class="recent-list" id="metric-history"></div></section>
+          </div>
+        </section>
+
+        <p class="training-disclaimer">This is a tracking template, not medical advice or an individualized prescription. Because you are under 18, review exercise selection, technique, loads, and recovery with a parent/guardian and qualified volleyball coach. Stop for pain or worsening symptoms and seek appropriate professional guidance. Profile details are included in this site’s JavaScript configuration.</p>
+
+        <footer class="page-footer"><span>Train for the long game <span class="footer-heart">♥</span></span><button class="footer-settings" id="footer-settings" type="button">Data &amp; sync settings</button></footer>
+      </main>
+    </div>
+
+    <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-title">
+      <form class="settings-form" id="settings-form">
+        <div class="dialog-heading"><div><p class="section-kicker">YOUR DATA, YOUR WAY</p><h2 id="settings-title">Connect a GitHub Gist</h2></div><button class="dialog-close" id="close-settings" type="button" aria-label="Close settings">×</button></div>
+        <p class="dialog-description">Your logs stay in this browser unless you connect a Gist. Connect a secret (unlisted) Gist to back them up and sync across devices. Anyone with its link can view it.</p>
+        <label for="github-token">GitHub personal access token</label>
+        <input id="github-token" name="token" type="password" autocomplete="off" placeholder="github_pat_…" spellcheck="false">
+        <p class="field-help">Use a fine-grained token with Gists access, or a classic token with the <code>gist</code> scope. The token is saved only in this browser.</p>
+        <label for="gist-id">Gist ID <span class="optional-label">optional</span></label>
+        <input id="gist-id" name="gistId" type="text" autocomplete="off" placeholder="Leave blank to create a new secret Gist" spellcheck="false">
+        <p class="field-help">Anyone with the Gist URL can view its content. Avoid adding sensitive information.</p>
+        <div class="dialog-error" id="settings-error" role="alert"></div>
+        <div class="dialog-actions"><button class="disconnect-button" id="disconnect-gist" type="button">Disconnect</button><button class="save-button connect-button" id="connect-gist" type="submit"><span>Connect &amp; sync</span><span aria-hidden="true">↗</span></button></div>
+        <p class="privacy-note"><span aria-hidden="true">↳</span> Your token is never included in the website files. Anyone with access to this browser profile can use it.</p>
+      </form>
+    </dialog>
+  </body>
+</html>

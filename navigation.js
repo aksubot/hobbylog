@@ -1,5 +1,14 @@
 const menuButton = document.querySelector("#toggle-nav");
 const mainNav = document.querySelector("#main-nav");
+const trainingLink = document.createElement("a");
+trainingLink.className = "nav-link";
+trainingLink.href = "volleyball.html";
+trainingLink.textContent = "Volleyball";
+if (window.location.pathname.endsWith("/volleyball.html") || window.location.pathname === "volleyball.html") {
+  trainingLink.classList.add("is-active");
+  trainingLink.setAttribute("aria-current", "page");
+}
+mainNav.insertBefore(trainingLink, mainNav.querySelector('a[href="music.html"]'));
 
 function setMenuOpen(isOpen) {
   menuButton.setAttribute("aria-expanded", String(isOpen));

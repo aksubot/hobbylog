@@ -14,6 +14,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
@@ -371,6 +372,89 @@ h2 { margin: 0; font-family: Manrope, sans-serif; font-size: 17px; font-weight: 
 .overview-value { color: #6f806a; font-size: 11px; font-weight: 600; }
 .overview-arrow { position: absolute; right: 14px; bottom: 13px; color: #a0aa98; font-size: 13px; }
 
+.volleyball-page { padding-bottom: 4px; }
+.cycle-status { display: flex; align-items: center; gap: 12px; margin: 18px 0 2px; padding: 13px 15px; border: 1px solid #dfe8dc; border-radius: 8px; background: #f0f6ee; }
+.cycle-status-mark { width: 32px; height: 32px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 9px; background: #e0eddf; color: #447251; font-size: 19px; }
+.cycle-status-copy { min-width: 0; flex: 1; }
+.cycle-status-title { margin: 0 0 3px; color: #365841; font-family: Manrope, sans-serif; font-size: 12px; font-weight: 700; }
+.cycle-status-countdown { margin: 0; color: #788273; font-size: 9px; line-height: 1.5; }
+.cycle-status-badge { flex: 0 0 auto; padding: 6px 9px; border: 1px solid #d6e2d3; border-radius: 999px; background: #fbfdf8; color: #55725a; font-size: 8px; font-weight: 700; }
+.cycle-status.is-due { border-color: #eed8c7; background: #fff7f0; }
+.cycle-status.is-due .cycle-status-mark { background: #f8eadd; color: #a76942; }
+.cycle-status.is-due .cycle-status-title { color: #805137; }
+.progression-review-card { margin: 12px 0 4px; padding: 16px; border: 1px solid #ecdccf; border-radius: 8px; background: #fffefa; box-shadow: var(--shadow); }
+.progression-review-heading { margin-bottom: 8px; }
+.progression-review-heading h2 { font-size: 15px; }
+.progression-review-note { margin: 0 0 11px; color: #77786f; font-size: 9px; line-height: 1.6; }
+.progression-proposal-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin-bottom: 12px; }
+.progression-proposal { display: flex; justify-content: space-between; gap: 10px; padding: 7px 8px; border: 1px solid #f0eee6; border-radius: 5px; background: #fff; font-size: 9px; line-height: 1.4; }
+.progression-proposal-name { color: #52574e; }
+.progression-proposal-value { flex: 0 0 auto; color: #5b7b5d; font-weight: 700; text-align: right; }
+.progression-unclassified { grid-column: 1 / -1; margin: 0; color: #8c8f86; font-size: 8px; line-height: 1.5; }
+.progression-approval { display: flex; align-items: flex-start; gap: 7px; color: #62675f; font-size: 9px; line-height: 1.5; }
+.progression-approval input { flex: 0 0 auto; margin: 1px 0 0; accent-color: var(--green); }
+.progression-apply-button { max-width: 280px; min-height: 36px; margin-top: 10px; font-size: 10px; }
+.cycle-week-indicator { min-width: 125px; display: grid; gap: 5px; color: #454a43; font-size: 10px; }
+.cycle-week-indicator strong { color: #3d694d; font-family: Manrope, sans-serif; font-size: 12px; }
+.volleyball-intro { min-height: 220px; }
+.volleyball-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 8px; }
+.volleyball-stats .stat-card { min-width: 0; min-height: 94px; align-items: center; padding: 15px; }
+.volleyball-stats .stat-value { display: block; font-size: 15px; line-height: 1.4; letter-spacing: -.3px; }
+.volleyball-stats-note { margin: 0 0 22px 2px; color: #858980; font-size: 9px; line-height: 1.6; }
+.volleyball-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 14px; }
+.frequency-control { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 46px; margin: 0; padding: 0; border: 0; }
+.frequency-control legend { width: 100%; margin-bottom: 5px; color: #454a43; font-size: 10px; font-weight: 600; }
+.frequency-control label { display: inline-flex; align-items: center; gap: 5px; color: #5f655c; font-size: 10px; cursor: pointer; }
+.frequency-control input { accent-color: var(--green); }
+.volleyball-controls > label, .volleyball-session-card label, .metrics-card label { display: grid; gap: 6px; color: #454a43; font-size: 10px; font-weight: 600; }
+.volleyball-controls select, .volleyball-session-card input:not([type="range"]), .volleyball-session-card select, .metrics-card input { width: 100%; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid #e8e9e1; border-radius: 6px; outline: none; background: white; color: #444941; font-size: 11px; }
+.volleyball-controls select:focus, .volleyball-session-card input:focus, .volleyball-session-card select:focus, .metrics-card input:focus { border-color: #93b69b; box-shadow: 0 0 0 3px rgb(84 131 93 / 10%); }
+.volleyball-rhythm { margin-top: 5px; }
+.volleyball-rhythm-session { margin-bottom: 4px; color: #50564e; font-size: 8px; font-weight: 700; line-height: 1.4; }
+.volleyball-phase { margin-top: 14px; }
+.week-complete-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 9px 12px; border: 1px solid #e8e9e1; border-radius: 6px; background: #fffefa; }
+.week-complete-row p { margin: 0; color: #62675f; font-size: 9px; line-height: 1.5; }
+.week-complete-row .text-button { margin-left: 0; }
+.volleyball-work-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(300px, .9fr); align-items: start; gap: 16px; margin-bottom: 22px; }
+.volleyball-session-card, .metrics-card { min-width: 0; }
+.volleyball-help { margin: 0 0 12px; color: #81857b; font-size: 9px; line-height: 1.55; }
+.volleyball-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 11px; }
+.soreness-label { margin: 12px 0 4px; }
+.soreness-label output { color: var(--green); font-weight: 700; }
+.soreness-label input[type="range"] { width: 100%; margin: 7px 0 0; accent-color: var(--green); }
+.readiness-alert { min-height: 15px; margin: 8px 0 0; color: #56805f; font-size: 9px; line-height: 1.5; }
+.readiness-alert.is-alert { margin-top: 10px; padding: 9px 10px; border: 1px solid #f0d7c8; border-radius: 6px; background: #fff5ed; color: #9c573a; }
+.session-exercises { display: grid; gap: 8px; margin-top: 8px; }
+.planned-exercise { padding: 10px; border: 1px solid #ecece4; border-radius: 7px; background: #fffefa; }
+.planned-exercise h3 { margin: 0 0 4px; color: #3e463d; font-family: Manrope, sans-serif; font-size: 11px; }
+.exercise-target, .exercise-note { margin: 0 0 4px; color: #777d73; font-size: 9px; line-height: 1.5; }
+.exercise-note { color: #91948b; }
+.exercise-log-inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 8px; }
+.exercise-log-inputs label { font-size: 8px; }
+.exercise-log-inputs input { height: 33px !important; padding: 0 7px !important; font-size: 10px !important; }
+.conditioning-note { margin: 2px 0; padding: 8px 10px; border-radius: 6px; background: #f3f5ed; color: #687365; font-size: 9px; line-height: 1.5; }
+.run-log-fields { margin-top: 11px; }
+.metrics-card form { display: grid; gap: 10px; }
+.metrics-card .volleyball-form-grid { margin: 0; }
+.metrics-card input { height: 36px; }
+.volleyball-history { margin-bottom: 10px; }
+.volleyball-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 11px; }
+.volleyball-section-heading h2 { font-size: 18px; }
+.export-button { flex: 0 0 auto; padding: 8px 10px; border: 1px solid #dfe5dc; border-radius: 6px; background: #fffefa; }
+.training-charts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.training-chart { min-width: 0; padding: 12px; border: 1px solid #ecece4; border-radius: 8px; background: var(--white); box-shadow: var(--shadow); }
+.training-chart-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; }
+.training-chart-heading h3 { margin: 0; color: #62675f; font-size: 9px; font-weight: 600; }
+.training-chart-heading span { overflow: hidden; color: #3d694d; font-family: Manrope, sans-serif; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.training-chart svg { display: block; width: 100%; height: 58px; margin-top: 7px; overflow: visible; }
+.training-chart-dates { display: flex; justify-content: space-between; color: #a0a299; font-size: 7px; }
+.chart-empty { margin: 14px 0 5px; color: #92958b; font-size: 8px; }
+.progression-suggestion { grid-column: 1 / -1; margin: 0; padding: 9px 11px; border: 1px solid #dce8da; border-radius: 7px; background: #f3f8f1; color: #436949; font-size: 9px; line-height: 1.55; }
+.training-history-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.training-history-columns .recent-card { min-width: 0; }
+.training-history-columns .recent-date { overflow-wrap: anywhere; line-height: 1.5; }
+.training-disclaimer { margin: 12px 1px 0; color: #878b82; font-size: 8px; line-height: 1.65; }
+
 @media (max-width: 780px) {
   .page-shell { width: min(100% - 36px, 600px); }
   .topbar { position: relative; z-index: 4; justify-content: flex-start; gap: 10px; }
@@ -397,6 +481,9 @@ h2 { margin: 0; font-family: Manrope, sans-serif; font-size: 17px; font-weight: 
   .hair-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .overview-card { min-height: 124px; padding: 13px; }
+  .volleyball-work-layout { grid-template-columns: 1fr; }
+  .training-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .progression-proposal-list { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 520px) {
@@ -461,6 +548,28 @@ h2 { margin: 0; font-family: Manrope, sans-serif; font-size: 17px; font-weight: 
   .nutrition-estimates { padding: 8px; }
   .variety-row { grid-template-columns: minmax(100px, 1fr) minmax(55px, 1.2fr) 25px; gap: 7px; }
   .page-footer { padding-top: 16px; }
+  .volleyball-stats { grid-template-columns: 1fr; gap: 7px; }
+  .volleyball-stats .stat-card { min-height: 74px; display: flex; padding: 11px; }
+  .volleyball-stats .stat-icon { margin: 0; }
+  .volleyball-stats .stat-value { font-size: 13px; }
+  .volleyball-stats-note { margin-bottom: 14px; }
+  .volleyball-controls { align-items: stretch; gap: 10px; }
+  .frequency-control { flex-basis: 100%; }
+  .volleyball-controls > label { flex: 1; min-width: 125px; }
+  .cycle-week-indicator { flex: 1; min-width: 125px; }
+  .cycle-status { align-items: flex-start; padding: 11px; }
+  .cycle-status-badge { max-width: 90px; text-align: center; white-space: normal; }
+  .progression-review-card { padding: 12px; }
+  .progression-apply-button { max-width: none; }
+  .volleyball-rhythm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .week-complete-row { align-items: flex-start; }
+  .volleyball-form-grid { gap: 8px; }
+  .exercise-log-inputs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .exercise-log-inputs label { font-size: 7px; }
+  .training-charts { gap: 7px; }
+  .training-chart { padding: 9px; }
+  .volleyball-section-heading { align-items: flex-start; flex-direction: column; }
+  .training-history-columns { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -30,12 +30,6 @@ function renderSummary(selector, getSummary) {
   }
 }
 
-renderSummary("#overview-movement", () => {
-  const workouts = HobbylogStore.loadWorkouts();
-  const count = Object.keys(workouts).filter((date) => inRange(date, monthStart)).length;
-  return `${count} ${count === 1 ? "workout" : "workouts"}`;
-});
-
 renderSummary("#overview-music", () => {
   const sessions = HobbylogStore.loadMusicSessions().filter((session) => inRange(session.date, weekStart));
   const minutes = sessions.reduce((total, session) => total + session.minutes, 0);
