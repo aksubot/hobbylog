@@ -371,6 +371,20 @@ h2 { margin: 0; font-family: Manrope, sans-serif; font-size: 17px; font-weight: 
 .overview-card-copy small { color: #91958b; font-size: 9px; }
 .overview-value { color: #6f806a; font-size: 11px; font-weight: 600; }
 .overview-arrow { position: absolute; right: 14px; bottom: 13px; color: #a0aa98; font-size: 13px; }
+.overview-intensity { margin-top: 16px; padding: 18px 20px 14px; border: 1px solid #e9ebe1; border-radius: 9px; background: #fcfcf7; box-shadow: var(--shadow); }
+.overview-intensity-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.overview-intensity-heading .section-kicker { margin-bottom: 5px; }
+.overview-intensity-heading h2 { margin-bottom: 0; color: #434a41; font-family: Manrope, sans-serif; font-size: 17px; }
+.overview-intensity-summary { margin: 3px 0 0; color: #3d694d; font-family: Manrope, sans-serif; font-size: 12px; font-weight: 700; text-align: right; }
+.overview-intensity-note { margin: 8px 0 3px; color: #858980; font-size: 9px; line-height: 1.6; }
+.overview-intensity-chart { min-width: 0; }
+.overview-intensity-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.intensity-chart-gridline { stroke: #e8ebe2; stroke-width: 1; }
+.intensity-chart-axis-label, .intensity-chart-month { fill: #858980; font-family: "DM Sans", sans-serif; font-size: 8px; }
+.intensity-chart-month { fill: #777d73; }
+.intensity-chart-line { stroke: #4d8060; stroke-width: 2.5; stroke-linecap: round; }
+.intensity-chart-point { fill: #4d8060; stroke: #fcfcf7; stroke-width: 2; }
+.overview-intensity-range { margin: 0; color: #a0a299; font-size: 8px; text-align: right; }
 
 .volleyball-page { padding-bottom: 4px; }
 .cycle-status { display: flex; align-items: center; gap: 12px; margin: 18px 0 2px; padding: 13px 15px; border: 1px solid #dfe8dc; border-radius: 8px; background: #f0f6ee; }
