@@ -402,6 +402,9 @@ function clearPreparedSession() {
   preparedSession = null;
   exerciseContainer.replaceChildren();
   runFields.hidden = true;
+  runFields.querySelectorAll("select").forEach((field) => {
+    field.required = false;
+  });
   recoveryFields.hidden = true;
   saveSessionButton.hidden = true;
   document.querySelector("#session-recovery").value = "";
@@ -612,6 +615,9 @@ function renderPreparedExercises() {
     exerciseContainer.append(finisher);
   }
   runFields.hidden = !preparedSession.run;
+  runFields.querySelectorAll("select").forEach((field) => {
+    field.required = Boolean(preparedSession.run);
+  });
   recoveryFields.hidden = false;
   document.querySelector("#session-recovery").value = "";
   document.querySelector("#session-recovery-notes").value = "";
